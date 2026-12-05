@@ -366,10 +366,22 @@ export function SOSScreen() {
       ) : null}
 
       {stage === 'countdown' ? (
-        <section className="grid flex-1 content-center justify-items-center gap-6" aria-live="assertive">
-          <p className="text-center text-xl">{t('countdown')}</p>
-          <p className="text-8xl font-semibold tabular-nums" aria-label={t('seconds').replace('{count}', String(countdown))}>{countdown}</p>
-          <Button className="min-h-24 w-full max-w-md bg-danger text-2xl text-primary-contrast" onClick={cancelCountdown}>{t('cancel')}</Button>
+        <section className="grid w-full content-start justify-items-center gap-5 rounded-card border border-border bg-surface p-5" aria-labelledby="sos-countdown-heading">
+          <p id="sos-countdown-heading" className="text-center text-lg font-medium">{t('countdown')}</p>
+          <div className="grid size-40 place-items-center rounded-full border-4 border-danger bg-background">
+            <p
+              role="timer"
+              aria-live="polite"
+              aria-atomic="true"
+              className="text-7xl font-semibold tabular-nums text-text"
+              aria-label={t('seconds').replace('{count}', String(countdown))}
+            >
+              {countdown}
+            </p>
+          </div>
+          <Button className="min-h-16 w-full bg-danger text-xl text-primary-contrast" onClick={cancelCountdown}>
+            {t('cancel')}
+          </Button>
         </section>
       ) : null}
 

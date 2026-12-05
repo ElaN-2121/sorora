@@ -1,0 +1,98 @@
+{
+  "en": [
+    {
+      "reply": "I hear you, and I am glad you reached out. You can share as much or as little as feels right today. Would you like to talk a bit more or look at support options?",
+      "quickReplies": ["I want to talk", "See support options", "Take a break"],
+      "suggestedActions": ["talk", "find_services"]
+    },
+    {
+      "reply": "Thank you for checking in today. There is no pressure to say anything specific here. How are you feeling right now?",
+      "quickReplies": ["Doing okay", "Having a hard day", "Look at services"],
+      "suggestedActions": ["talk", "end_chat"]
+    },
+    {
+      "reply": "Thank you for letting me know how your home-safe check-in went. You are in charge of your next step. Would you like to pause here or reach out to someone you trust?",
+      "quickReplies": ["I am okay", "Reach out to contact", "End chat"],
+      "suggestedActions": ["contact_trusted", "end_chat"]
+    },
+    {
+      "reply": "That sounds heavy to carry alone, and your feelings make sense. We can go at whatever pace works for you. Would you prefer to keep talking or explore practical support?",
+      "quickReplies": ["Keep talking", "Find services", "Maybe later"],
+      "suggestedActions": ["talk", "find_services"]
+    },
+    {
+      "reply": "You do not have to decide everything at once. Take a breath, and take things one small step at a time. What feels most helpful for you in this moment?",
+      "quickReplies": ["Just listen", "See nearby services", "Contact someone trusted"],
+      "suggestedActions": ["talk", "find_services", "contact_trusted"]
+    },
+    {
+      "reply": "Your safety and comfort come first, and only you know what fits your situation. I am here to listen without judgment. Would you like to check available services or talk more?",
+      "quickReplies": ["Check services", "Talk more", "Close chat"],
+      "suggestedActions": ["find_services", "talk", "end_chat"]
+    },
+    {
+      "reply": "It is completely okay to feel unsure or tired right now. You are free to step away anytime or ask for options when you are ready. Would you like to connect with a trusted contact?",
+      "quickReplies": ["Contact trusted person", "Explore services", "End chat"],
+      "suggestedActions": ["contact_trusted", "find_services", "end_chat"]
+    },
+    {
+      "reply": "Whenever you want to stop or pause, you can close this chat right away. If you ever want support services or a conversation later, I will be here. Would you like to end here for now?",
+      "quickReplies": ["End chat", "Keep talking", "See services"],
+      "suggestedActions": ["end_chat", "talk", "find_services"]
+    }
+  ],
+  "am": [
+    {
+      "reply": "እየሰማሁሽ ነው፤ ስለመጣሽ ደስ ብሎኛል። ዛሬ የምትፈልጊውን ያህል ብቻ ማካፈል ትችያለሽ። ትንሽ ማውራት ትፈልጊያለሽ ወይስ የድጋፍ አማራጮችን ማየት?",
+      "quickReplies": ["ማውራት እፈልጋለሁ", "ድጋፍ መመልከት", "ቆይቼ ልመለስ"],
+      "suggestedActions": ["talk", "find_services"]
+    },
+    {
+      "reply": "ዛሬ ስላሳወቅሽኝ አመሰግናለሁ። እዚህ የግድ መናገር ያለብሽ ነገር የለም። አሁን ምን እየተሰማሽ ነው?",
+      "quickReplies": ["ደህና ነኝ", "ከባድ ቀን ነው", "አገልግሎቶችን እይ"],
+      "suggestedActions": ["talk", "end_chat"]
+    },
+    {
+      "reply": "ስለ ደህንነትሽ ስላሳወቅሽኝ አመሰግናለሁ። ቀጣዩን እርምጃ የምትወስኚው አንቺው ነሽ። እዚህ ማቆም ወይስ የምታምኚውን ሰው ማናገር ትፈልጊያለሽ?",
+      "quickReplies": ["ደህና ነኝ", "ታማኝ ሰው አግኝ", "ውይይቱን ዝጋ"],
+      "suggestedActions": ["contact_trusted", "end_chat"]
+    },
+    {
+      "reply": "ይህንን ብቻሽን መሸከም ከባድ ሊሆን ይችላል፤ ስሜትሽም ተገቢ ነው። በሚመችሽ ፍጥነት መሄድ እንችላለን። መነጋገርን መቀጠል ወይስ ተግባራዊ ድጋፍ ማየት ትመርጫለሽ?",
+      "quickReplies": ["ማውራት እንቀጥል", "አገልግሎት ፈልግ", "በኋላ"],
+      "suggestedActions": ["talk", "find_services"]
+    },
+    {
+      "reply": "ሁሉንም ነገር በአንድ ጊዜ መወሰን አይጠበቅብሽም። ቀስ በቀስ አንድ እርምጃ መውሰድ ትችያለሽ። በዚህ ሰዓት በተሻለ የሚረዳሽ ምንድን ነው?",
+      "quickReplies": ["ስሚኝ ብቻ", "የቅርብ አገልግሎት", "ታማኝ ሰው ማግኘት"],
+      "suggestedActions": ["talk", "find_services", "contact_trusted"]
+    },
+    {
+      "reply": "ደህንነትሽ እና ምቾትሽ ይቀድማል፤ ሁኔታሽን በደንብ የምታውቂው አንቺ ነሽ። ያለምንም ፍርድ ለማዳመጥ እዚህ ነኝ። ያሉትን አገልግሎቶች ማየት ትፈልጊያለሽ?",
+      "quickReplies": ["አገልግሎት እይ", "ተጨማሪ እናውራ", "ውይይቱን ዝጋ"],
+      "suggestedActions": ["find_services", "talk", "end_chat"]
+    },
+    {
+      "reply": "አሁን ግራ መጋባት ወይም መድከም ሙሉ በሙሉ የተለመደ ነው። በማንኛውም ጊዜ ማቆም ወይም ዝግጁ ስትሆኚ አማራጮችን መጠየቅ ትችያለሽ። የምታምኚውን ሰው ማግኘት ትፈልጊያለሽ?",
+      "quickReplies": ["ታማኝ ሰው አግኝ", "አገልግሎቶችን እይ", "ውይይቱን ዝጋ"],
+      "suggestedActions": ["contact_trusted", "find_services", "end_chat"]
+    },
+    {
+      "reply": "መቆም ወይም እረፍት መውሰድ ስትፈልጊ ውይይቱን ወዲያውኑ መዝጋት ትችያለሽ። በኋላ የድጋፍ አገልግሎት ወይም ማውራት ስትፈልጊ እዚህ እገኛለሁ። ለአሁን እዚህ እናብቃ?",
+      "quickReplies": ["ውይይቱን ዝጋ", "ማውራት ቀጥል", "አገልግሎቶችን እይ"],
+      "suggestedActions": ["end_chat", "talk", "find_services"]
+    }
+  ],
+  "handoff": {
+    "en": {
+      "reply": "I am glad you spoke up, and your safety right now matters most. Please reach out to a person who can help you directly, such as a trusted person nearby or the verified emergency support shown in the app.",
+      "quickReplies": ["See verified support", "Contact trusted person", "End chat"],
+      "suggestedActions": ["find_services", "contact_trusted"]
+    },
+    "am": {
+      "reply": "ስለተናገርሽ አመሰግናለሁ፤ አሁን ደህንነትሽ ከሁሉም በላይ አስፈላጊ ነው። እባክሽ በቀጥታ ሊረዳሽ የሚችል ሰው፣ በቅርብ የሚገኝ የምታምኚውን ሰው ወይም በመተግበሪያው ውስጥ የሚታየውን የተረጋገጠ የድጋፍ መስመር አግኚ።",
+      "quickReplies": ["የተረጋገጠ ድጋፍ እይ", "ታማኝ ሰው አግኝ", "ውይይቱን ዝጋ"],
+      "suggestedActions": ["find_services", "contact_trusted"]
+    }
+  }
+}

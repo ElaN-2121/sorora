@@ -1,0 +1,29 @@
+projects:
+  - name: community-platform
+    environments:
+      - name: production
+        services:
+          - type: web
+            name: community-api
+            runtime: node
+            rootDir: backend
+            buildCommand: npm ci
+            startCommand: sh scripts/start.sh
+            healthCheckPath: /api/health
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: MONGODB_URI
+                sync: false
+              - key: JWT_SECRET
+                sync: false
+              - key: ENC_KEY
+                sync: false
+              - key: FRONTEND_ORIGIN
+                sync: false
+              - key: GEMINI_API_KEY
+                sync: false
+              - key: GEMINI_MODEL
+                value: gemini-2.5-flash
+              - key: SIM_FAIL
+                value: "false"

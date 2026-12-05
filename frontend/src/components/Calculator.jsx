@@ -276,7 +276,15 @@ export function Calculator({ onSetup }) {
   const shownResult = result || preview(expression, angleMode) || '0'
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-background px-3 py-5 text-text focus:outline-none">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-background px-3 py-5 text-text focus:outline-none"
+      onPointerDown={startHold}
+      onPointerUp={clearHold}
+      onPointerCancel={clearHold}
+      onPointerLeave={clearHold}
+    >
       <header className="mb-4 flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Calculator</h1>
         <div className="flex items-center gap-2">
@@ -291,11 +299,7 @@ export function Calculator({ onSetup }) {
       </header>
       <section
         className="mb-4 flex min-h-36 select-none flex-col justify-end rounded-card border border-border bg-surface px-4 py-3 text-right"
-        aria-label="Calculator display. Hold for two seconds to open setup."
-        onPointerDown={startHold}
-        onPointerUp={clearHold}
-        onPointerCancel={clearHold}
-        onPointerLeave={clearHold}
+        aria-label="Calculator display. Hold anywhere on the calculator screen for two seconds to open setup."
       >
         <p className="min-h-8 break-all text-lg text-text-muted" aria-label="Expression">
           {expression || '0'}

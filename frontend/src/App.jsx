@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BottomNav } from './components/BottomNav.jsx'
 import { Button } from './components/Button.jsx'
 import { Calculator } from './components/Calculator.jsx'
-import { Input } from './components/Input.jsx'
 import { Onboarding } from './components/Onboarding.jsx'
 import { SOSScreen } from './components/SOSScreen.jsx'
 import { CheckinScreen } from './components/CheckinScreen.jsx'
@@ -18,39 +18,39 @@ import { AreaInsights } from './components/AreaInsights.jsx'
 import { ProviderDashboard } from './components/ProviderDashboard.jsx'
 import { DemoPanel } from './components/DemoPanel.jsx'
 import { SetupPage } from './components/SetupPage.jsx'
-import { Toggle } from './components/Toggle.jsx'
+import { MeScreen } from './components/MeScreen.jsx'
+import { LandingTransition } from './components/LandingTransition.jsx'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
-import { languages, translate } from './i18n/index.js'
-import { ApiError, isMockMode } from './lib/api.js'
+import { translate } from './i18n/index.js'
+import { ApiError, getPendingCheckins, isMockMode, respondToCheckin } from './lib/api.js'
 import { quickExit } from './lib/quickExit.js'
 
 function AppHome() {
-  const { user, refreshMe, updateProfile } = useAuth()
-  const [language, setLanguage] = useState(user?.language || 'en')
-  const [reminderEnabled, setReminderEnabled] = useState(user?.reminderEnabled === true)
-  const [reminderTime, setReminderTime] = useState(user?.reminderTime || '')
+  const { user, language, refreshMe } = useAuth()
+  const [pendingDaily, setPendingDaily] = useState(null)
+  const [checkinStatus, setCheckinStatus] = useState('')
+  const [checkinBusy, setCheckinBusy] = useState(false)
   const [loading, setLoading] = useState(!user)
   const [loadError, setLoadError] = useState('')
-  const [languageError, setLanguageError] = useState('')
-  const [reminderSaving, setReminderSaving] = useState(false)
-  const [reminderStatus, setReminderStatus] = useState('')
-  const [reminderError, setReminderError] = useState('')
+  const holdTimerRef = useRef(null)
   const navigate = useNavigate()
   const t = (key) => translate(language, key)
 
   useEffect(() => {
     let active = true
-    refreshMe()
-      .then((profile) => {
+    Promise.allSettled([refreshMe(), getPendingCheckins()])
+      .then(([profileResult, pendingResult]) => {
         if (!active) return
-        setLoadError('')
-        if (profile.language) setLanguage(profile.language)
-        setReminderEnabled(profile.reminderEnabled === true)
-        setReminderTime(profile.reminderTime || '')
-      })
-      .catch((error) => {
-        if (!active) return
-        setLoadError(error instanceof ApiError && error.message ? error.message : translate('en', 'appHome.loadError'))
+        if (profileResult.status === 'fulfilled') {
+          setLoadError('')
+        } else {
+          const err = profileResult.reason
+          setLoadError(err instanceof ApiError && err.message ? err.message : translate('en', 'appHome.loadError'))
+        }
+        if (pendingResult.status === 'fulfilled') {
+          const daily = (pendingResult.value || []).find((item) => item.type === 'daily') || null
+          setPendingDaily(daily)
+        }
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -58,217 +58,201 @@ function AppHome() {
     return () => { active = false }
   }, [refreshMe])
 
-  async function handleLanguageChange(event) {
-    const previousLanguage = language
-    const nextLanguage = event.target.value
-    setLanguage(nextLanguage)
-    setLanguageError('')
+  useEffect(() => () => {
+    if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current)
+  }, [])
+
+  async function handleQuickCheckin(response) {
+    if (checkinBusy) return
+    setCheckinBusy(true)
+    setCheckinStatus('')
     try {
-      const updated = await updateProfile({ language: nextLanguage })
-      if (updated?.language) setLanguage(updated.language)
-    } catch (error) {
-      setLanguage(previousLanguage)
-      setLanguageError(
-        error instanceof ApiError && error.message ? error.message : translate(previousLanguage, 'appHome.languageSaveError'),
-      )
+      if (pendingDaily?.id) {
+        await respondToCheckin(pendingDaily.id, { response })
+        setPendingDaily(null)
+      }
+      if (response === 'hard' || response === 'help') {
+        navigate('/chat', { state: { checkinType: 'daily' } })
+        return
+      }
+      setCheckinStatus(t('checkin.saved'))
+    } catch {
+      navigate('/checkins/daily')
+    } finally {
+      setCheckinBusy(false)
     }
   }
 
-  async function saveReminders(event) {
-    event.preventDefault()
-    setReminderStatus('')
-    setReminderError('')
-    if (reminderEnabled && !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime)) {
-      setReminderError(t('onboarding.reminderRequired'))
-      return
-    }
-    setReminderSaving(true)
-    try {
-      const updated = await updateProfile({
-        reminderEnabled,
-        reminderTime: reminderEnabled ? reminderTime : null,
-      })
-      setReminderEnabled(updated.reminderEnabled === true)
-      setReminderTime(updated.reminderTime || '')
-      setReminderStatus(t('appHome.reminderSaved'))
-    } catch (error) {
-      setReminderError(error instanceof ApiError && error.message ? error.message : t('appHome.reminderSaveError'))
-    } finally {
-      setReminderSaving(false)
+  function startSosHold() {
+    if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current)
+    holdTimerRef.current = window.setTimeout(() => {
+      navigate('/sos')
+    }, 600)
+  }
+
+  function clearSosHold() {
+    if (holdTimerRef.current) {
+      window.clearTimeout(holdTimerRef.current)
+      holdTimerRef.current = null
     }
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-3xl bg-background px-4 pb-28 pt-6 text-text sm:px-6 sm:py-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-dvh w-full max-w-md bg-background px-4 pb-28 pt-5 text-text focus:outline-none">
       {user?.reminderEnabled ? (
         <Button
-          className="mb-4 flex w-full flex-col items-start gap-1 rounded-card border-border bg-surface-mint pr-28 text-left text-text"
+          className="mb-4 flex w-full flex-col items-start gap-1 rounded-card border-border bg-surface pr-28 text-left text-text"
           onClick={() => navigate('/calc')}
-          aria-label="Calculator. Your daily tip is ready. Open calculator."
+          aria-label={`${t('appHome.disguiseBannerTitle')}. ${t('appHome.disguiseBannerBody')}`}
         >
-          <span className="text-sm font-medium text-text-muted">Calculator</span>
-          <span>Your daily tip is ready</span>
+          <span className="text-sm font-medium text-text-muted">{t('appHome.disguiseBannerTitle')}</span>
+          <span>{t('appHome.disguiseBannerBody')}</span>
         </Button>
       ) : null}
-      <header className="relative isolate grid min-h-52 gap-4 overflow-hidden rounded-card border border-border bg-surface-lavender p-5 sm:min-h-60 sm:p-7">
-        <img
-          src="/sora_landing_animation.svg"
-          width="390"
-          height="844"
-          alt=""
-          aria-hidden="true"
-          className="absolute right-3 top-3 z-0 h-24 w-24 rounded-card object-cover object-[50%_35%] opacity-90 sm:right-6 sm:top-6 sm:h-28 sm:w-28"
-        />
-        <div className="relative z-10 grid max-w-xl content-center gap-2 pr-24 sm:pr-32">
-          <p className="text-sm font-medium text-text-muted">{t('appName')}</p>
-          <h1 className="text-2xl font-semibold leading-tight text-text sm:text-3xl">{t('homeTitle')}</h1>
-          <p className="max-w-prose text-text-muted">{t('homeIntro')}</p>
+
+      <header className="relative overflow-hidden rounded-card bg-surface-tint p-5 pb-6">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-4 top-8 flex gap-2.5 opacity-90">
+          <span className="h-20 w-7 rotate-12 rounded-full bg-surface" />
+          <span className="mt-2 h-20 w-7 rotate-12 rounded-full bg-teal/55" />
+          <span className="h-20 w-7 rotate-12 rounded-full bg-primary" />
         </div>
-        {loading ? <p role="status" className="text-sm text-text-muted">{t('directory.loading')}</p> : null}
-        {loadError ? <p role="alert" className="text-danger">{loadError}</p> : null}
-        {language === 'om' || language === 'ti' ? <p className="text-sm text-text-muted">{translate(language, `languageFallback.${language}`)}</p> : null}
-        <label className="grid w-full max-w-sm gap-2 text-sm font-medium text-text" htmlFor="language">
-          {t('language')}
-          <select
-            id="language"
-            className="min-h-control w-full rounded-control border border-border bg-surface px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            value={language}
-            onChange={(event) => void handleLanguageChange(event)}
-          >
-            {languages.map(({ code, complete }) => (
-              <option key={code} value={code}>
-                {translate(language, `languages.${code}`)}
-                {complete ? '' : ` — ${t('comingSoon')}`}
-              </option>
-            ))}
-          </select>
-        </label>
-        {languageError ? <p role="alert" className="text-danger">{languageError}</p> : null}
+        <div className="relative z-10 grid max-w-[78%] gap-1 pt-2">
+          <p className="text-xs font-medium text-text-muted">{t('appHome.dailyNotesTag')}</p>
+          <p className="text-xs text-text-muted">{t('appHome.welcomeBack')}</p>
+          <h1 className="text-2xl font-bold leading-snug text-text">
+            {t('homeTitle')}
+          </h1>
+          <p className="text-sm text-text-muted">{t('homeIntro')}</p>
+        </div>
+        {loading ? <p role="status" className="mt-2 text-sm text-text-muted">{t('directory.loading')}</p> : null}
+        {loadError ? <p role="alert" className="mt-2 text-sm text-danger">{loadError}</p> : null}
+        {language === 'om' || language === 'ti' ? (
+          <p className="mt-2 text-sm text-text-muted">{translate(language, `languageFallback.${language}`)}</p>
+        ) : null}
       </header>
 
-      <section className="grid gap-4 py-6" aria-label={t('homeTitle')}>
-        <article className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
-          <div className="grid gap-1">
-            <p className="text-sm font-medium text-text-muted">{t('dailyCheckin')}</p>
-            <h2 className="text-xl font-semibold text-text">{t('homeTitle')}</h2>
+      <div className="grid gap-4 py-4">
+        <section className="grid gap-2.5 rounded-card border border-border bg-surface p-4" aria-labelledby="home-daily-checkin-heading">
+          <p className="text-xs font-medium text-text-muted">{t('dailyCheckin')}</p>
+          <h2 id="home-daily-checkin-heading" className="text-lg font-bold text-text">{t('appHome.howToday')}</h2>
+          <div className="grid gap-2">
+            <Button
+              disabled={checkinBusy}
+              className="flex w-full items-center justify-start gap-3 border-0 bg-surface-warm text-left text-text"
+              onClick={() => void handleQuickCheckin('ok')}
+            >
+              <span aria-hidden="true" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-success-soft text-xs font-bold text-success">✓</span>
+              <span>{t('checkin.okay')}</span>
+            </Button>
+            <Button
+              disabled={checkinBusy}
+              className="flex w-full items-center justify-start gap-3 border-0 bg-surface-warm text-left text-text"
+              onClick={() => void handleQuickCheckin('hard')}
+            >
+              <span aria-hidden="true" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-warning-soft text-xs font-bold text-warning">~</span>
+              <span>{t('checkin.hardDay')}</span>
+            </Button>
+            <Button
+              disabled={checkinBusy}
+              className="flex w-full items-center justify-start gap-3 border-0 bg-surface-warm text-left text-text"
+              onClick={() => void handleQuickCheckin('help')}
+            >
+              <span aria-hidden="true" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-success-soft text-xs font-bold text-success">!</span>
+              <span>{t('appHome.needSupport')}</span>
+            </Button>
           </div>
-          <Button className="w-full justify-start border-border bg-surface-mint text-left text-text" onClick={() => navigate('/checkins/daily')}>{t('dailyCheckin')}</Button>
-        </article>
+          {checkinStatus ? <p role="status" aria-live="polite" className="text-sm font-medium text-success">{checkinStatus}</p> : null}
+        </section>
 
-        <article className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
-          <div className="grid gap-1">
-            <h2 className="text-lg font-semibold text-text">{t('homeSafeQuestion')}</h2>
-            <p className="text-sm text-text-muted">{t('homeSafe')}</p>
+        <section className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface p-4" aria-labelledby="home-going-somewhere-heading">
+          <div className="grid gap-0.5">
+            <h2 id="home-going-somewhere-heading" className="text-base font-bold text-text">{t('appHome.goingSomewhere')}</h2>
+            <p className="text-xs text-text-muted">{t('appHome.goingSomewhereHelp')}</p>
           </div>
-          <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/checkins/home-safe')}>{t('homeSafeQuestion')}</Button>
-        </article>
-
-        <article className="grid gap-3 rounded-card border border-danger bg-surface p-4 sm:p-5">
-          <h2 className="text-xl font-semibold text-text">{t('sos')}</h2>
-          <Button className="w-full border-danger bg-danger text-primary-contrast" onClick={() => navigate('/sos')}>{t('sos')}</Button>
-        </article>
-
-        <article className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
-          <h2 className="text-lg font-semibold text-text">{t('homeIntro')}</h2>
-          <Button className="w-full" onClick={() => navigate('/services')}>{t('browseServices')}</Button>
-          <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/chat')}>{t('talkSora')}</Button>
-        </article>
-
-        <details className="rounded-card border border-border bg-surface p-4 sm:p-5">
-          <summary className="min-h-control cursor-pointer content-center font-semibold text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-            {t('contactsAndEscalationLink')}
-          </summary>
-          <div className="mt-3 grid gap-3">
-            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/contacts')}>{t('contactsAndEscalationLink')}</Button>
-            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/consents')}>{t('myConsents')}</Button>
-            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/report')}>{t('optionalReport')}</Button>
-            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/phone')}>{t('phoneSimulatorLink')}</Button>
-            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/areas')}>{t('areaInsightsLink')}</Button>
-            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/dashboard')}>{t('providerDashboardLink')}</Button>
-          </div>
-        </details>
-
-        <article className="grid gap-2 rounded-card border border-border bg-surface p-4 sm:p-5">
-          <h2 className="text-lg font-semibold text-text">{t('helpNumbers')}</h2>
-          <p className="text-text-muted">{t('helpNumbers')}</p>
-        </article>
-        <article className="grid gap-2 rounded-card border border-border bg-surface p-4 sm:p-5">
-          <h2 className="text-lg font-semibold text-text">{t('consent')}</h2>
-          <p className="text-text-muted">{t('consent')}</p>
-        </article>
-        <form className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5" onSubmit={(event) => void saveReminders(event)}>
-          <h2 className="text-lg font-semibold text-text">{t('appHome.remindersTitle')}</h2>
-          <Toggle
-            id="home-daily-reminder"
-            label={t('onboarding.dailyReminders')}
-            checked={reminderEnabled}
-            onChange={(event) => {
-              setReminderEnabled(event.target.checked)
-              setReminderStatus('')
-              setReminderError('')
-            }}
-            onText={t('on')}
-            offText={t('off')}
-          />
-          <p className="text-sm text-text-muted">{t('onboarding.reminderCost')}</p>
-          {reminderEnabled ? (
-            <label className="grid w-full max-w-xs gap-2 font-medium text-text" htmlFor="home-reminder-time">
-              {t('onboarding.reminderTime')}
-              <input
-                id="home-reminder-time"
-                type="time"
-                value={reminderTime}
-                onChange={(event) => setReminderTime(event.target.value)}
-                required
-                className="min-h-control rounded-control border border-border bg-background px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              />
-            </label>
-          ) : null}
-          {reminderError ? <p role="alert" className="text-danger">{reminderError}</p> : null}
-          {reminderStatus ? <p role="status" aria-live="polite">{reminderStatus}</p> : null}
-          <Button type="submit" className="w-fit" disabled={reminderSaving}>
-            {reminderSaving ? t('appHome.savingReminders') : t('appHome.saveReminders')}
+          <Button
+            className="shrink-0 rounded-full border-border bg-success-soft px-4 text-sm font-semibold text-success"
+            onClick={() => navigate('/checkins/home-safe')}
+          >
+            {t('appHome.setUp')}
           </Button>
-        </form>
-        <article className="grid gap-2 rounded-card border border-border bg-surface p-4 sm:p-5">
-          <h2 className="text-lg font-semibold text-text">{t('homeSafe')}</h2>
-          <Input id="checkin-note" label={t('homeSafe')} />
-        </article>
-        <Button className="w-full border-border bg-surface text-text" onClick={() => navigate('/calc')}>
-          Calculator
+        </section>
+
+        <Button
+          className="min-h-14 w-full rounded-card border-danger bg-danger text-base font-bold text-primary-contrast shadow-sm"
+          onPointerDown={startSosHold}
+          onPointerUp={clearSosHold}
+          onPointerCancel={clearSosHold}
+          onPointerLeave={clearSosHold}
+          onClick={() => navigate('/sos')}
+          aria-label={t('appHome.sosHoldLabel')}
+        >
+          {t('appHome.sosHoldLabel')}
         </Button>
-        <Button className="sr-only focus:not-sr-only" onClick={() => navigate('/demo')}>{t('openDemo')}</Button>
-      </section>
 
-      <nav aria-label={t('appName')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface px-2 pb-[env(safe-area-inset-bottom)] shadow-lg">
-        <div className="mx-auto grid min-h-16 w-full max-w-3xl grid-cols-4 gap-1">
-          <Button aria-current="page" className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-primary shadow-none">
-            <span aria-hidden="true" className="text-lg leading-tight">⌂</span>{t('appName')}
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            className="flex flex-col items-start justify-center gap-0.5 rounded-card border-border bg-surface p-3.5 text-left text-text"
+            onClick={() => navigate('/areas')}
+          >
+            <span className="text-sm font-bold">{t('areaInsightsLink')}</span>
+            <span className="text-xs font-normal text-text-muted">{t('appHome.areaHint')}</span>
           </Button>
-          <Button className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-text-muted shadow-none" onClick={() => navigate('/services')}>
-            <span aria-hidden="true" className="text-lg leading-tight">◈</span>{t('browseServices')}
-          </Button>
-          <Button className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-text-muted shadow-none" onClick={() => navigate('/chat')}>
-            <span aria-hidden="true" className="text-lg leading-tight">●</span>{t('talkSora')}
-          </Button>
-          <Button className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-text-muted shadow-none" onClick={() => navigate('/consents')}>
-            <span aria-hidden="true" className="text-lg leading-tight">○</span>{t('myConsents')}
+          <Button
+            className="flex flex-col items-start justify-center gap-0.5 rounded-card border-border bg-surface p-3.5 text-left text-text"
+            onClick={() => navigate('/services')}
+          >
+            <span className="text-sm font-bold">{t('browseServices')}</span>
+            <span className="text-xs font-normal text-text-muted">{t('appHome.servicesHint')}</span>
           </Button>
         </div>
-      </nav>
+      </div>
     </main>
   )
+}
+
+function SkipToContentLink() {
+  const { language } = useAuth()
+  return (
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:inline-flex focus:min-h-control focus:items-center focus:rounded-full focus:border focus:border-primary focus:bg-surface focus:px-control-x focus:font-medium focus:text-text focus:shadow-md"
+    >
+      {translate(language, 'skipToContent')}
+    </a>
+  )
+}
+
+function RouteFocusManager() {
+  const location = useLocation()
+  const isFirstRender = useRef(true)
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false
+      return
+    }
+    const main = document.getElementById('main-content')
+    if (main && typeof main.focus === 'function') {
+      main.focus({ preventScroll: false })
+    }
+  }, [location.pathname])
+
+  return null
 }
 
 export default function App() {
   return (
     <MemoryRouter initialEntries={['/calc']}>
       <AuthProvider>
+        <SkipToContentLink />
+        <QuickExitControl />
+        <RouteFocusManager />
         <ConnectionBanner />
         <AppNotice />
         <Routes>
           <Route path="/calc" element={<CalculatorPage />} />
           <Route path="/setup" element={<SetupPage />} />
+          <Route path="/transition" element={<LandingTransition />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/sos" element={<SOSScreen />} />
           <Route path="/checkins/daily" element={<CheckinScreen type="daily" />} />
@@ -284,10 +268,11 @@ export default function App() {
           <Route path="/dashboard" element={<ProviderDashboard />} />
           <Route path="/demo" element={<DemoPanel />} />
           <Route path="/contacts" element={<TrustedContactsScreen />} />
+          <Route path="/me" element={<MeScreen />} />
           <Route path="/app" element={<AppHome />} />
           <Route path="*" element={<CalculatorPage />} />
         </Routes>
-        <QuickExitControl />
+        <BottomNav />
       </AuthProvider>
     </MemoryRouter>
   )
@@ -298,8 +283,7 @@ function ConnectionBanner() {
   const { connectionStatus, language, clearConnectionError, retryConnection } = useAuth()
   const [retrying, setRetrying] = useState(false)
 
-  // Calculator has its own neutral inline banner to avoid cluttering the disguise layout.
-  if (location.pathname === '/calc' || connectionStatus === 'connected') return null
+  if (['/calc', '/transition'].includes(location.pathname) || connectionStatus === 'connected') return null
 
   const isWaking = connectionStatus === 'waking'
   return (
@@ -318,7 +302,7 @@ function ConnectionBanner() {
       {!isWaking ? (
         <div className="flex flex-wrap gap-2">
           <Button
-            className="bg-background text-text"
+            className="border-border bg-background text-text"
             disabled={retrying}
             onClick={() => {
               setRetrying(true)
@@ -327,7 +311,7 @@ function ConnectionBanner() {
           >
             {retrying ? translate(language, 'connection.waking') : translate(language, 'connection.retry')}
           </Button>
-          <Button className="bg-background text-text" onClick={clearConnectionError}>
+          <Button className="border-border bg-background text-text" onClick={clearConnectionError}>
             {translate(language, 'connection.dismiss')}
           </Button>
         </div>
@@ -339,11 +323,11 @@ function ConnectionBanner() {
 function AppNotice() {
   const location = useLocation()
   const { language } = useAuth()
-  const hidden = ['/calc', '/setup'].includes(location.pathname)
+  const hidden = ['/calc', '/setup', '/transition'].includes(location.pathname)
 
   if (hidden) return null
   const isComingSoon = language === 'om' || language === 'ti'
-  const showGlobalFallback = isComingSoon && !['/onboarding', '/app'].includes(location.pathname)
+  const showGlobalFallback = isComingSoon && !['/onboarding', '/app', '/me'].includes(location.pathname)
   if (!isMockMode() && !showGlobalFallback) return null
   return (
     <aside className="grid gap-1 border-b border-border bg-surface px-4 py-2 text-sm text-text">
@@ -367,7 +351,7 @@ function QuickExitControl() {
   if (hidden) return null
   return (
     <Button
-      className="fixed right-3 top-3 z-50 w-24 whitespace-normal text-center text-sm bg-primary text-primary-contrast shadow-md"
+      className="fixed right-3 top-3 z-50 rounded-full border-exit bg-exit px-4 text-sm font-bold text-exit-text shadow-sm"
       onClick={() => void quickExit()}
       aria-label={t('quickExit')}
     >

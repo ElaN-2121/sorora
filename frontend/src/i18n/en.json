@@ -1,5 +1,29 @@
 {
   "appName": "Home",
+  "skipToContent": "Skip to main content",
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "services": "Services",
+    "sora": "Sora",
+    "me": "Me"
+  },
+  "transition": {
+    "label": "Welcome to Sora",
+    "continue": "Continue"
+  },
+  "meScreen": {
+    "title": "Your space & settings",
+    "subtitle": "Manage trusted contacts, consents, reading comfort, and device privacy.",
+    "quickExitIntro": "One tap on the Quick exit button does all of this:",
+    "quickExitPoints": {
+      "clearMemory": "Clears this session from memory",
+      "returnCalc": "Returns to the Calculator",
+      "noBack": "The back button cannot return",
+      "noHistory": "Nothing is saved in history"
+    },
+    "quickExitNote": "It does not hide that the app is installed. Your saved data stays protected."
+  },
   "language": "Language",
   "languages": {
     "am": "Amharic",
@@ -8,8 +32,8 @@
     "en": "English"
   },
   "comingSoon": "coming soon",
-  "homeTitle": "A space for you",
-  "homeIntro": "Choose what feels useful right now.",
+  "homeTitle": "Take your time. We're here.",
+  "homeIntro": "We're here at your pace.",
   "sos": "SOS",
   "helpNumbers": "Help numbers",
   "consent": "Consent",
@@ -260,6 +284,14 @@
     "search": "Search services",
     "typeFilter": "Filter by type",
     "allTypes": "All types",
+    "searchPlaceholder": "Search a service or place",
+    "supportForYou": "Support for you",
+    "servicesNearYou": "Services near you",
+    "viewMode": "View mode",
+    "listLabel": "List",
+    "verifiedBadge": "Verified",
+    "details": "Details",
+    "requestSupport": "Request support",
     "map": "Map",
     "mapLoading": "Loading map…",
     "noMappedLocations": "No mapped locations are available for these results.",
@@ -281,7 +313,9 @@
     "phone": "Phone",
     "directions": "Open directions",
     "requestReferral": "Ask this service for support",
-    "myConsents": "My consents"
+    "myConsents": "My consents",
+    "pendingVerification": "Pending verification",
+    "externalMapsNote": "Opens an external map website or app outside this calculator shell."
   },
   "referral": {
     "back": "Back",
@@ -323,7 +357,32 @@
     "noContactNote": "You chose not to be contacted. You can keep this code for your records.",
     "smsContactNote": "You chose SMS contact. The service may reach you at the number you shared.",
     "myConsents": "My consents",
-    "backToServices": "Back to services"
+    "backToServices": "Back to services",
+    "requestSupportFrom": "Request support from",
+    "whatMayTheySee": "What may they see?",
+    "nothingSelectedNote": "Nothing is selected. You decide each item.",
+    "reviewRequest": "Review my request",
+    "dontShareBack": "Don't share · go back",
+    "reviewHeading": "Review before sending",
+    "reviewSubtitle": "This is exactly what {service} will receive.",
+    "willBeShared": "Will be shared",
+    "willNotBeShared": "Will not be shared",
+    "noneExcluded": "Everything listed above is included.",
+    "contactLabel": "Contact",
+    "withdrawAnytimeNote": "You can withdraw this any time in My consents.",
+    "sendRequest": "Send my request",
+    "change": "Change",
+    "serviceHasRequest": "{service} has your request.",
+    "saveCodeNote": "Save this. It is the only way to check your request. We cannot recover it.",
+    "statusTitle": "Status",
+    "timeline": {
+      "requested": "Requested",
+      "awaiting": "Awaiting confirmation",
+      "accepted": "Accepted",
+      "completed": "Completed"
+    },
+    "goToConsents": "Go to My consents",
+    "done": "Done"
   },
   "report": {
     "title": "Optional confidential report",
@@ -429,7 +488,54 @@
     "zones": "Zone summaries",
     "level": "Level",
     "insufficientNote": "No reports does not mean safe.",
-    "levels": { "insufficient": "Insufficient information", "low": "Low", "medium": "Medium", "high": "High", "sampleData": "Sample data" }
+    "levels": { "insufficient": "Not enough information", "low": "Few reports", "medium": "Some reports", "high": "Many reports", "sampleData": "Sample data" },
+    "checkThisArea": "Check this area",
+    "permissionIntro": "Going somewhere new? See what others have shared about the wider area.",
+    "howItWorks": "How it works",
+    "howPoints": {
+      "findsOnce": "Finds your sub-city on your phone, once",
+      "neverTracks": "Does not save or track where you are",
+      "onlyNameLeaves": "Only the sub-city name is used, never your exact position"
+    },
+    "useLocationOnce": "Use my location once",
+    "notNow": "Not now",
+    "orChooseByName": "You can also choose an area by name.",
+    "chooseAnArea": "Choose an area",
+    "foundYourArea": "We found your area",
+    "foundSubtitle": "Your phone matched your position to a sub-city. Nothing was sent or saved.",
+    "detectedOnPhone": "Detected on your phone",
+    "subCityLabel": "Sub-city · Addis Ababa",
+    "simulatedDetection": "Simulated detection",
+    "accuracyNote": "Location can be off by a few hundred metres. Check that this matches where you are.",
+    "yesShowArea": "Yes, show this area",
+    "notRightChange": "Not right? Change",
+    "areaInsightTitle": "Area insight",
+    "geographicMap": "Geographic map",
+    "zoneBubbles": "Zone bubbles",
+    "bands": {
+      "insufficient": "Not enough info",
+      "few": "Few",
+      "some": "Some",
+      "many": "Many"
+    },
+    "reportsWord": "reports",
+    "lastWindow": "Last {days} days",
+    "notVerified": "not verified",
+    "viewZoneDetails": "See details for this area",
+    "selectedZoneLabel": "Selected area",
+    "hiddenReason": "We only show details once enough reports exist. This protects the people who report.",
+    "disclaimer": "No reports does not mean safe. Reports come from community members and are not verified. Older reports count less.",
+    "reportAnonymously": "Report anonymously",
+    "pickAnotherArea": "Pick another area",
+    "basedOnReports": "Based on {count} community reports",
+    "whatMentioned": "What people mentioned",
+    "seeServicesNearby": "See services nearby",
+    "mentionTypes": {
+      "poor_lighting": "Poor lighting",
+      "harassment": "Harassment",
+      "unsafe_transport": "Unsafe transport",
+      "stalking": "Stalking"
+    }
   },
   "providerDashboard": {
     "title": "Provider dashboard",
@@ -468,7 +574,10 @@
     "signInButton": "Sign in",
     "signInMode": "Already have an account? Sign in",
     "registerMode": "Need a new account? Create account",
-    "back": "Back to calculator"
+    "back": "Back to calculator",
+    "rememberPhone": "Remember my phone on this device for Calculator PIN unlock (leave off on a shared device)",
+    "forgetSavedPhone": "Forget saved phone from this device",
+    "savedPhoneCleared": "Saved phone number removed from this device."
   },
   "appHome": {
     "loadError": "Your profile could not be loaded. Please try again.",
@@ -477,7 +586,32 @@
     "saveReminders": "Save reminders",
     "savingReminders": "Saving…",
     "reminderSaved": "Reminder settings saved.",
-    "reminderSaveError": "Reminder settings could not be saved. Please try again."
+    "reminderSaveError": "Reminder settings could not be saved. Please try again.",
+    "disguiseBannerTitle": "Calculator",
+    "disguiseBannerBody": "Your daily tip is ready",
+    "dailyNotesTag": "Daily Notes",
+    "welcomeBack": "Welcome back",
+    "howToday": "How are you today?",
+    "needSupport": "I need support",
+    "goingSomewhere": "Going somewhere?",
+    "goingSomewhereHelp": "Optional. Ask us to check in when you arrive.",
+    "setUp": "Set up",
+    "sosHoldLabel": "SOS · hold to send",
+    "areaHint": "Check wider sub-city info",
+    "servicesHint": "Medical, legal & counselling",
+    "sections": {
+      "support": "Support & check-ins",
+      "safety": "Safety & trusted people",
+      "services": "Services & reporting",
+      "accessibility": "Reading comfort (this session only)",
+      "devicePrivacy": "Language & device privacy"
+    },
+    "largeText": "Larger text",
+    "largeTextHelp": "Increases text and button size across the app for easier reading.",
+    "highContrast": "Higher contrast borders",
+    "highContrastHelp": "Makes borders and labels darker and clearer without saving anything to disk.",
+    "forgetDevice": "Sign out & forget phone on this device",
+    "forgetDeviceHelp": "Clears your session and removes any saved phone number from this browser."
   },
   "connection": {
     "waking": "Connecting to the server… If it was asleep, this may take a few seconds.",
@@ -514,6 +648,11 @@
   "consents": {
     "back": "Back",
     "title": "My consents",
+    "subtitle": "What each service can see. Change it any time.",
+    "sharingStopped": "Sharing stopped",
+    "anonymousLabel": "Anonymous",
+    "sharingLabel": "Sharing",
+    "contactLabel": "Contact",
     "loading": "Loading your consents…",
     "loadError": "Your consent records could not all be loaded.",
     "none": "You have no saved consent records.",

@@ -11,18 +11,67 @@ import {
 } from '../lib/api.js'
 
 const AuthContext = createContext(null)
+const TEXT_PREF_KEY = 'disp-text'
+const CONTRAST_PREF_KEY = 'disp-contrast'
+
+function readSessionPref(key) {
+  try {
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeSessionPref(key, enabled) {
+  try {
+    if (typeof sessionStorage === 'undefined') return
+    if (enabled) sessionStorage.setItem(key, '1')
+    else sessionStorage.removeItem(key)
+  } catch {
+    // Preference remains active in memory if sessionStorage is unavailable.
+  }
+}
 
 /**
- * In-memory authentication and connection state provider.
- * Holds the Bearer token strictly in memory (never localStorage),
- * synchronizes /me updates, and redirects to /calc on 401.
+ * In-memory authentication, connection, and zero-trace display preference provider.
  */
 export function AuthProvider({ children }) {
   const navigate = useNavigate()
   const [token, setToken] = useState(null)
   const [user, setUser] = useState(null)
   const [connectionState, setConnectionState] = useState({ status: 'connected', message: '' })
+  const [largeText, setLargeTextState] = useState(() => readSessionPref(TEXT_PREF_KEY))
+  const [highContrast, setHighContrastState] = useState(() => readSessionPref(CONTRAST_PREF_KEY))
   const tokenRef = useRef(null)
+
+  const setLargeText = useCallback((enabled) => {
+    const next = Boolean(enabled)
+    setLargeTextState(next)
+    writeSessionPref(TEXT_PREF_KEY, next)
+  }, [])
+
+  const setHighContrast = useCallback((enabled) => {
+    const next = Boolean(enabled)
+    setHighContrastState(next)
+    writeSessionPref(CONTRAST_PREF_KEY, next)
+  }, [])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    document.documentElement.lang = user?.language || 'en'
+  }, [user?.language])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    if (largeText) document.documentElement.dataset.text = 'large'
+    else delete document.documentElement.dataset.text
+  }, [largeText])
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    if (highContrast) document.documentElement.dataset.contrast = 'high'
+    else delete document.documentElement.dataset.contrast
+  }, [highContrast])
 
   const syncToken = useCallback((nextToken) => {
     tokenRef.current = nextToken || null
@@ -113,6 +162,10 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(token),
     connectionStatus: connectionState.status,
     connectionMessage: connectionState.message,
+    largeText,
+    highContrast,
+    setLargeText,
+    setHighContrast,
     signIn,
     signUp,
     refreshMe,
@@ -125,8 +178,12 @@ export function AuthProvider({ children }) {
     clearConnectionError,
     connectionState.message,
     connectionState.status,
+    highContrast,
+    largeText,
     refreshMe,
     retryConnection,
+    setHighContrast,
+    setLargeText,
     signIn,
     signUp,
     token,

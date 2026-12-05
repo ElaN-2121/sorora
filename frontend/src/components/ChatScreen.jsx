@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from './Button.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -21,7 +21,7 @@ function hasSeenNotice() {
 export function ChatScreen() {
   const navigate = useNavigate()
   const route = useLocation()
-  const { language, refreshMe, user } = useAuth()
+  const { language } = useAuth()
   const checkinType = route.state?.checkinType
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
@@ -31,25 +31,13 @@ export function ChatScreen() {
   const [noticeOpen, setNoticeOpen] = useState(() => !hasSeenNotice())
   const [typing, setTyping] = useState(false)
   const [error, setError] = useState('')
-  const startedRef = useRef(false)
   const t = (key) => translate(language, `chat.${key}`)
 
   useEffect(() => {
-    if (startedRef.current) return undefined
-    startedRef.current = true
     let active = true
 
     async function initChat() {
-      let effectiveLanguage = user?.language || language
-      if (!user) {
-        try {
-          const profile = await refreshMe()
-          if (profile?.language) effectiveLanguage = profile.language
-        } catch {
-          // Continue with current language if /me fails transiently; 401 redirects to /calc.
-        }
-      }
-      if (!active) return
+      const effectiveLanguage = language
       setTyping(true)
       try {
         const response = await chat({
@@ -71,9 +59,14 @@ export function ChatScreen() {
       }
     }
 
-    void initChat()
-    return () => { active = false }
-  }, [checkinType, language, refreshMe, user])
+    // Defer one event-loop turn so React StrictMode's development cleanup can
+    // cancel its first setup before it sends the initial chat request.
+    const timer = window.setTimeout(() => { void initChat() }, 0)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [checkinType, language])
 
   function dismissNotice() {
     setNoticeOpen(false)

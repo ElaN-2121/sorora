@@ -113,7 +113,10 @@ export function Calculator({ onSetup }) {
       setConnecting(true)
       try {
         const session = await signIn({ phone, pin: expression })
-        navigate(session.user?.onboarded ? '/app' : '/onboarding')
+        navigate('/transition', {
+          replace: true,
+          state: { nextRoute: session.user?.onboarded ? '/app' : '/onboarding' },
+        })
         return
       } catch (error) {
         if (error instanceof ApiError && error.code === 'LOCKED') {
@@ -244,6 +247,10 @@ export function Calculator({ onSetup }) {
 
   useEffect(() => {
     function onKeyDown(event) {
+      const tag = event.target?.tagName
+      if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+        if (event.key === 'Enter' || event.key === ' ') return
+      }
       if (/^[0-9.]$/.test(event.key) || ['+', '-', '*', '/', '^', '(', ')', '%', '!'].includes(event.key)) {
         event.preventDefault()
         applyKey({ action: 'insert', value: event.key })
@@ -269,10 +276,18 @@ export function Calculator({ onSetup }) {
   const shownResult = result || preview(expression, angleMode) || '0'
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-background px-3 py-5 text-text">
-      <header className="mb-4 flex items-center justify-between">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-background px-3 py-5 text-text focus:outline-none">
+      <header className="mb-4 flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Calculator</h1>
-        <span className="text-sm text-text-muted">{angleMode}</span>
+        <div className="flex items-center gap-2">
+          <Button
+            className="sr-only focus:not-sr-only border-border bg-surface text-text"
+            onClick={onSetup}
+          >
+            Open calculator setup
+          </Button>
+          <span className="text-sm text-text-muted">{angleMode}</span>
+        </div>
       </header>
       <section
         className="mb-4 flex min-h-36 select-none flex-col justify-end rounded-card border border-border bg-surface px-4 py-3 text-right"
@@ -281,14 +296,6 @@ export function Calculator({ onSetup }) {
         onPointerUp={clearHold}
         onPointerCancel={clearHold}
         onPointerLeave={clearHold}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            onSetup()
-          }
-        }}
       >
         <p className="min-h-8 break-all text-lg text-text-muted" aria-label="Expression">
           {expression || '0'}

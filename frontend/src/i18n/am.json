@@ -1,5 +1,29 @@
 {
   "appName": "ቤት",
+  "skipToContent": "ወደ ዋናው ይዘት ይዝለሉ",
+  "nav": {
+    "label": "ዋና አሰሳ",
+    "home": "ቤት",
+    "services": "አገልግሎቶች",
+    "sora": "ሶራ",
+    "me": "እኔ"
+  },
+  "transition": {
+    "label": "ወደ ሶራ እንኳን ደህና መጡ",
+    "continue": "ቀጥል"
+  },
+  "meScreen": {
+    "title": "ቦታዎ እና ቅንብሮች",
+    "subtitle": "የታመኑ ሰዎችን፣ ፈቃዶችን፣ የንባብ ምቾትን እና የመሣሪያ ግላዊነትን ያስተዳድሩ።",
+    "quickExitIntro": "ፈጣን መውጫ ቁልፍን አንድ ጊዜ መጫን እነዚህን ሁሉ ያደርጋል፦",
+    "quickExitPoints": {
+      "clearMemory": "ይህን ክፍለ ጊዜ ከማህደረ ትውስታ ያጠፋል",
+      "returnCalc": "ወደ ካልኩሌተሩ ይመልሳል",
+      "noBack": "የኋላ ቁልፍ መመለስ አይችልም",
+      "noHistory": "በታሪክ ውስጥ ምንም አይቀመጥም"
+    },
+    "quickExitNote": "መተግበሪያው መጫኑን አይደብቅም። የተቀመጡ መረጃዎችዎ ግን እንደተጠበቁ ይቆያሉ።"
+  },
   "language": "ቋንቋ",
   "languages": {
     "am": "አማርኛ",
@@ -8,8 +32,8 @@
     "en": "English"
   },
   "comingSoon": "በቅርቡ",
-  "homeTitle": "ለእርስዎ የተዘጋጀ ቦታ",
-  "homeIntro": "አሁን የሚጠቅምዎትን ይምረጡ።",
+  "homeTitle": "በቀስታ ይውሰዱ። እዚህ ነን።",
+  "homeIntro": "በራስዎ ፍጥነት ይቀጥሉ።",
   "sos": "SOS",
   "helpNumbers": "የእርዳታ ስልክ ቁጥሮች",
   "consent": "ፈቃድ",
@@ -260,6 +284,14 @@
     "search": "አገልግሎቶችን ፈልግ",
     "typeFilter": "በአይነት አጣራ",
     "allTypes": "ሁሉም አይነቶች",
+    "searchPlaceholder": "አገልግሎት ወይም ቦታ ይፈልጉ",
+    "supportForYou": "ለእርስዎ ድጋፍ",
+    "servicesNearYou": "በአቅራቢያዎ ያሉ አገልግሎቶች",
+    "viewMode": "የእይታ ሁኔታ",
+    "listLabel": "ዝርዝር",
+    "verifiedBadge": "የተረጋገጠ",
+    "details": "ዝርዝሮች",
+    "requestSupport": "ድጋፍ ጠይቅ",
     "map": "ካርታ",
     "mapLoading": "ካርታው በመጫን ላይ ነው…",
     "noMappedLocations": "ለእነዚህ ውጤቶች በካርታ ላይ የሚታይ ቦታ የለም።",
@@ -281,7 +313,9 @@
     "phone": "ስልክ",
     "directions": "መንገድ ክፈት",
     "requestReferral": "ከዚህ አገልግሎት እርዳታ ጠይቅ",
-    "myConsents": "የእኔ ፈቃዶች"
+    "myConsents": "የእኔ ፈቃዶች",
+    "pendingVerification": "ማረጋገጫ በመጠባበቅ ላይ",
+    "externalMapsNote": "ከዚህ የካልኩሌተር መሸፈኛ ውጭ ያለ የካርታ ድረ-ገጽ ወይም መተግበሪያ ይከፍታል።"
   },
   "referral": {
     "back": "ተመለስ",
@@ -323,7 +357,32 @@
     "noContactNote": "እንዳይገናኙዎ መርጠዋል። ይህን ኮድ ለመዝገብዎ ማስቀመጥ ይችላሉ።",
     "smsContactNote": "በSMS እንዲያገኙዎ መርጠዋል። አገልግሎቱ የተጋሩትን ቁጥር ሊጠቀም ይችላል።",
     "myConsents": "የእኔ ፈቃዶች",
-    "backToServices": "ወደ አገልግሎቶች ተመለስ"
+    "backToServices": "ወደ አገልግሎቶች ተመለስ",
+    "requestSupportFrom": "ድጋፍ መጠየቅ ከ",
+    "whatMayTheySee": "ምን ማየት ይችላሉ?",
+    "nothingSelectedNote": "ምንም አልተመረጠም። እያንዳንዱን እርስዎ ይወስናሉ።",
+    "reviewRequest": "ጥያቄዬን ከልስ",
+    "dontShareBack": "አታጋራ · ተመለስ",
+    "reviewHeading": "ከመላክዎ በፊት ይከልሱ",
+    "reviewSubtitle": "{service} በትክክል የሚቀበለው ይህ ነው።",
+    "willBeShared": "ይጋራል",
+    "willNotBeShared": "አይጋራም",
+    "noneExcluded": "ከላይ የተዘረዘረው ሁሉ ተካትቷል።",
+    "contactLabel": "መገናኛ",
+    "withdrawAnytimeNote": "ይህን በማንኛውም ጊዜ በእኔ ፈቃዶች ውስጥ ማንሳት ይችላሉ።",
+    "sendRequest": "ጥያቄዬን ላክ",
+    "change": "ቀይር",
+    "serviceHasRequest": "{service} ጥያቄዎን ተቀብሏል።",
+    "saveCodeNote": "ይህን ያስቀምጡ። ጥያቄዎን ለማየት ብቸኛው መንገድ ነው። መልሰን ማግኘት አንችልም።",
+    "statusTitle": "ሁኔታ",
+    "timeline": {
+      "requested": "ተጠይቋል",
+      "awaiting": "ማረጋገጫ በመጠባበቅ ላይ",
+      "accepted": "ተቀባይነት አግኝቷል",
+      "completed": "ተጠናቋል"
+    },
+    "goToConsents": "ወደ የእኔ ፈቃዶች ሂድ",
+    "done": "ተጠናቋል"
   },
   "report": {
     "title": "አማራጭ ሚስጥራዊ ሪፖርት",
@@ -429,7 +488,54 @@
     "zones": "የዞን ማጠቃለያዎች",
     "level": "ደረጃ",
     "insufficientNote": "ሪፖርት አለመኖር ደህንነት ማለት አይደለም።",
-    "levels": { "insufficient": "በቂ መረጃ የለም", "low": "ዝቅተኛ", "medium": "መካከለኛ", "high": "ከፍተኛ", "sampleData": "የናሙና መረጃ" }
+    "levels": { "insufficient": "በቂ መረጃ የለም", "low": "ጥቂት ሪፖርቶች", "medium": "አንዳንድ ሪፖርቶች", "high": "ብዙ ሪፖርቶች", "sampleData": "የናሙና መረጃ" },
+    "checkThisArea": "ይህን አካባቢ ይመልከቱ",
+    "permissionIntro": "ወደ አዲስ ቦታ እየሄዱ ነው? ሌሎች ስለ ሰፊው አካባቢ ያጋሩትን ይመልከቱ።",
+    "howItWorks": "እንዴት እንደሚሰራ",
+    "howPoints": {
+      "findsOnce": "ክፍለ ከተማዎን በስልክዎ ላይ አንድ ጊዜ ያገኛል",
+      "neverTracks": "ያሉበትን ቦታ አያስቀምጥም ወይም አይከታተልም",
+      "onlyNameLeaves": "የክፍለ ከተማው ስም ብቻ ጥቅም ላይ ይውላል፣ ትክክለኛ ቦታዎ አይደለም"
+    },
+    "useLocationOnce": "አካባቢዬን አንድ ጊዜ ተጠቀም",
+    "notNow": "አሁን አይደለም",
+    "orChooseByName": "አካባቢን በስም መምረጥም ይችላሉ።",
+    "chooseAnArea": "አካባቢ ይምረጡ",
+    "foundYourArea": "አካባቢዎን አግኝተናል",
+    "foundSubtitle": "ስልክዎ ቦታዎን ከክፍለ ከተማ ጋር አዛምዷል። ምንም አልተላከም ወይም አልተቀመጠም።",
+    "detectedOnPhone": "በስልክዎ ላይ ተገኝቷል",
+    "subCityLabel": "ክፍለ ከተማ · አዲስ አበባ",
+    "simulatedDetection": "የሙከራ ግኝት",
+    "accuracyNote": "ቦታው በጥቂት መቶ ሜትሮች ሊለያይ ይችላል። ያሉበት ቦታ መሆኑን ያረጋግጡ።",
+    "yesShowArea": "አዎ፣ ይህን አካባቢ አሳይ",
+    "notRightChange": "ትክክል አይደለም? ቀይር",
+    "areaInsightTitle": "የአካባቢ ግንዛቤ",
+    "geographicMap": "ጂኦግራፊያዊ ካርታ",
+    "zoneBubbles": "የዞን አረፋዎች",
+    "bands": {
+      "insufficient": "በቂ መረጃ የለም",
+      "few": "ጥቂት",
+      "some": "አንዳንድ",
+      "many": "ብዙ"
+    },
+    "reportsWord": "ሪፖርቶች",
+    "lastWindow": "ያለፉት {days} ቀናት",
+    "notVerified": "ያልተረጋገጠ",
+    "viewZoneDetails": "ለዚህ አካባቢ ዝርዝሮችን ይመልከቱ",
+    "selectedZoneLabel": "የተመረጠ አካባቢ",
+    "hiddenReason": "ዝርዝሮችን የምናሳየው በቂ ሪፖርቶች ሲኖሩ ብቻ ነው። ይህ ሪፖርት የሚያደርጉ ሰዎችን ይጠብቃል።",
+    "disclaimer": "ሪፖርት አለመኖር ደህንነት ማለት አይደለም። ሪፖርቶች ከማህበረሰብ አባላት የሚመጡ እና ያልተረጋገጡ ናቸው።",
+    "reportAnonymously": "ስም ሳይጠቅስ ሪፖርት ያድርጉ",
+    "pickAnotherArea": "ሌላ አካባቢ ይምረጡ",
+    "basedOnReports": "በ{count} የማህበረሰብ ሪፖርቶች ላይ የተመሠረተ",
+    "whatMentioned": "ሰዎች የጠቀሱት",
+    "seeServicesNearby": "በአቅራቢያ ያሉ አገልግሎቶችን ይመልከቱ",
+    "mentionTypes": {
+      "poor_lighting": "ደካማ መብራት",
+      "harassment": "ትንኮሳ",
+      "unsafe_transport": "ደህንነቱ ያልተጠበቀ ትራንስፖርት",
+      "stalking": "መከታተል"
+    }
   },
   "providerDashboard": {
     "title": "የአገልግሎት ሰጪ ዳሽቦርድ",
@@ -468,7 +574,10 @@
     "signInButton": "ግባ",
     "signInMode": "መለያ አለዎት? ይግቡ",
     "registerMode": "አዲስ መለያ ይፈልጋሉ? መለያ ፍጠር",
-    "back": "ወደ ካልኩሌተር ተመለስ"
+    "back": "ወደ ካልኩሌተር ተመለስ",
+    "rememberPhone": "በዚህ መሣሪያ ላይ በካልኩሌተር ፒን ለመግባት ስልክ ቁጥሬን አስታውስ (በጋራ ስልክ ላይ አይምረጡ)",
+    "forgetSavedPhone": "የተቀመጠውን ስልክ ቁጥር ከዚህ መሣሪያ አጥፋ",
+    "savedPhoneCleared": "የተቀመጠው ስልክ ቁጥር ከዚህ መሣሪያ ተወግዷል።"
   },
   "appHome": {
     "loadError": "መገለጫዎን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
@@ -477,7 +586,32 @@
     "saveReminders": "ማሳሰቢያዎችን አስቀምጥ",
     "savingReminders": "በማስቀመጥ ላይ…",
     "reminderSaved": "የማሳሰቢያ ቅንብሮች ተቀምጠዋል።",
-    "reminderSaveError": "የማሳሰቢያ ቅንብሮችን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።"
+    "reminderSaveError": "የማሳሰቢያ ቅንብሮችን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+    "disguiseBannerTitle": "ካልኩሌተር",
+    "disguiseBannerBody": "የዕለቱ ጠቃሚ ምክር ዝግጁ ነው",
+    "dailyNotesTag": "ዕለታዊ ማስታወሻዎች",
+    "welcomeBack": "እንኳን ደህና መጡ",
+    "howToday": "ዛሬ እንዴት ነዎት?",
+    "needSupport": "ድጋፍ እፈልጋለሁ",
+    "goingSomewhere": "ወደ ሆነ ቦታ እየሄዱ ነው?",
+    "goingSomewhereHelp": "አማራጭ ነው። ሲደርሱ እንድናረጋግጥልዎ ይጠይቁን።",
+    "setUp": "አዘጋጅ",
+    "sosHoldLabel": "SOS · ለመላክ ተጭነው ይያዙ",
+    "areaHint": "ሰፊ የክፍለ ከተማ መረጃ ይመልከቱ",
+    "servicesHint": "ሕክምና፣ ሕግ እና ምክር",
+    "sections": {
+      "support": "ድጋፍ እና ማረጋገጫዎች",
+      "safety": "ደህንነት እና የታመኑ ሰዎች",
+      "services": "አገልግሎቶች እና ሪፖርት",
+      "accessibility": "የንባብ ምቾት (ለዚህ ክፍለ ጊዜ ብቻ)",
+      "devicePrivacy": "ቋንቋ እና የመሣሪያ ግላዊነት"
+    },
+    "largeText": "ትልቅ ጽሑፍ",
+    "largeTextHelp": "ለቀላል ንባብ የጽሑፍ እና የቁልፍ መጠንን ያሳድጋል።",
+    "highContrast": "ከፍተኛ የቀለም ልዩነት ድንበሮች",
+    "highContrastHelp": "ምንም ነገር ሳያስቀምጥ ድንበሮችንና ጽሑፎችን የበለጠ ግልጽ ያደርጋል።",
+    "forgetDevice": "ውጣ እና ስልክ ቁጥሩን ከዚህ መሣሪያ አጥፋ",
+    "forgetDeviceHelp": "ክፍለ ጊዜዎን ያጠፋል እና የተቀመጠውን ስልክ ቁጥር ከዚህ አሳሽ ያስወግዳል።"
   },
   "connection": {
     "waking": "ከሰርቨሩ ጋር በመገናኘት ላይ… ተኝቶ ከነበረ ጥቂት ሰከንዶች ሊወስድ ይችላል።",
@@ -514,6 +648,11 @@
   "consents": {
     "back": "ተመለስ",
     "title": "የእኔ ፈቃዶች",
+    "subtitle": "እያንዳንዱ አገልግሎት ምን ማየት እንደሚችል። በማንኛውም ጊዜ ይቀይሩት።",
+    "sharingStopped": "ማጋራት ቆሟል",
+    "anonymousLabel": "ስም-አልባ",
+    "sharingLabel": "የሚጋራው",
+    "contactLabel": "መገናኛ",
     "loading": "ፈቃዶችዎ በመጫን ላይ ናቸው…",
     "loadError": "ሁሉንም የፈቃድ መዝገቦች መጫን አልተቻለም።",
     "none": "የተቀመጡ የፈቃድ መዝገቦች የሉዎትም።",

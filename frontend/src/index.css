@@ -3,23 +3,54 @@
 @config '../tailwind.config.js';
 
 @theme {
-  --color-primary: #5B4B8A;
+  --color-primary: #5b4b8a;
   --color-primary-contrast: #ffffff;
-  --color-background: #FBF7F2;
+  --color-background: #fbf7f2;
   --color-surface: #ffffff;
-  --color-surface-lavender: #EEE9F5;
-  --color-surface-mint: #E2ECE6;
-  --color-text: #2B2433;
-  --color-text-muted: #6B6475;
-  --color-border: #8A8096;
-  --color-danger: #9f2d2d;
+  --color-surface-tint: #eee9f5;
+  --color-surface-warm: #f4efe8;
+  --color-text: #2b2433;
+  --color-text-muted: #6b6475;
+  --color-border: #e0d9d0;
+  --color-danger: #c0231b;
   --color-warning: #8a5a00;
-  --color-success: #246b45;
+  --color-warning-soft: #fdf4e3;
+  --color-success: #2e6b47;
+  --color-success-soft: #e6f2ea;
+  --color-exit: #f3d5dc;
+  --color-exit-text: #2b2433;
+  --color-teal: #2f7a72;
+  --color-map-bg: #dce8e2;
   --color-focus: #1d4ed8;
 }
 
+:root[data-text='large'] {
+  font-size: 118.75%;
+}
+
+:root[data-contrast='high'] {
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-tint: #ece6f7;
+  --color-surface-warm: #f3efe9;
+  --color-text: #1c1722;
+  --color-text-muted: #2b2433;
+  --color-border: #2b2433;
+  --color-focus: #0039a6;
+}
+
+.pattern-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-surface),
+    var(--color-surface) 6px,
+    var(--color-surface-tint) 6px,
+    var(--color-surface-tint) 12px
+  );
+}
+
 body {
-  @apply bg-background font-sans text-text;
+  @apply bg-background font-sans text-text leading-relaxed antialiased;
 }
 
 @media (prefers-reduced-motion: reduce) {

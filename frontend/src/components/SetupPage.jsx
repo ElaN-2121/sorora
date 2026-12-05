@@ -5,8 +5,7 @@ import { Input } from './Input.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { ApiError } from '../lib/api.js'
 import { languages, translate } from '../i18n/index.js'
-
-const PHONE_KEY = 'account'
+import { clearSavedPhone, hasSavedPhone, savePhoneForPinLogin } from '../lib/quickExit.js'
 
 function normalizePhoneInput(raw) {
   const cleaned = String(raw || '').trim().replace(/[\s\-().]/g, '')
@@ -20,6 +19,9 @@ export function SetupPage() {
   const [phone, setPhone] = useState('')
   const [pin, setPin] = useState('')
   const [language, setLanguage] = useState('en')
+  const [rememberPhone, setRememberPhone] = useState(false)
+  const [savedExists, setSavedExists] = useState(hasSavedPhone)
+  const [statusNotice, setStatusNotice] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [completedUser, setCompletedUser] = useState(null)
@@ -34,6 +36,7 @@ export function SetupPage() {
     }
     setSaving(true)
     setMessage('')
+    setStatusNotice('')
     try {
       const session = mode === 'register'
         ? await signUp({ phone: cleanedPhone, pin, language })
@@ -41,12 +44,18 @@ export function SetupPage() {
       const user = session?.user || null
       setCompletedUser(user)
       const nextRoute = user?.onboarded ? '/app' : '/onboarding'
-      try {
-        localStorage.setItem(PHONE_KEY, cleanedPhone)
-        navigate(nextRoute)
-      } catch {
-        setMessage(t('storageError'))
+      if (rememberPhone) {
+        const saved = savePhoneForPinLogin(cleanedPhone)
+        setSavedExists(saved)
+        if (!saved) {
+          setMessage(t('storageError'))
+          return
+        }
+      } else {
+        clearSavedPhone()
+        setSavedExists(false)
       }
+      navigate('/transition', { replace: true, state: { nextRoute } })
     } catch (error) {
       if (error instanceof ApiError && error.isConnectionError) {
         setMessage(t('connectError'))
@@ -63,18 +72,26 @@ export function SetupPage() {
   function switchMode() {
     setMode((current) => (current === 'register' ? 'login' : 'register'))
     setMessage('')
+    setStatusNotice('')
     setCompletedUser(null)
+  }
+
+  function forgetSaved() {
+    clearSavedPhone()
+    setSavedExists(false)
+    setRememberPhone(false)
+    setStatusNotice(t('savedPhoneCleared'))
   }
 
   const nextRoute = completedUser?.onboarded ? '/app' : '/onboarding'
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-5 bg-background px-4 py-8 text-text">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-5 bg-background px-4 py-8 text-text focus:outline-none">
       <header className="grid gap-2">
         <h1 className="text-2xl font-semibold">{mode === 'register' ? t('title') : t('signInTitle')}</h1>
-        <p>{t('privacy')}</p>
+        <p className="text-text-muted">{t('privacy')}</p>
       </header>
-      <form className="grid gap-4" onSubmit={submit}>
+      <form className="grid gap-4 rounded-card border border-border bg-surface p-5" onSubmit={submit}>
         <Input
           id="setup-phone"
           label={t('phone')}
@@ -103,7 +120,7 @@ export function SetupPage() {
             {t('language')}
             <select
               id="setup-language"
-              className="min-h-control rounded-control border border-border bg-surface px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="min-h-control rounded-control border border-border bg-background px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               value={language}
               onChange={(event) => setLanguage(event.target.value)}
             >
@@ -116,26 +133,44 @@ export function SetupPage() {
             </select>
           </label>
         ) : null}
-        {mode === 'register' && (language === 'om' || language === 'ti') ? <p>{t('languageFallback')}</p> : null}
+        {mode === 'register' && (language === 'om' || language === 'ti') ? <p className="text-sm text-text-muted">{t('languageFallback')}</p> : null}
+        <label className="flex min-h-control cursor-pointer items-start gap-3 rounded-control border border-border bg-surface-warm p-3">
+          <input
+            type="checkbox"
+            checked={rememberPhone}
+            onChange={(event) => {
+              setRememberPhone(event.target.checked)
+              setStatusNotice('')
+            }}
+            className="mt-1 size-6 shrink-0 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          />
+          <span className="text-sm">{t('rememberPhone')}</span>
+        </label>
+        {savedExists ? (
+          <Button type="button" className="bg-surface text-text border-border" onClick={forgetSaved}>
+            {t('forgetSavedPhone')}
+          </Button>
+        ) : null}
+        {statusNotice ? <p role="status" aria-live="polite" className="text-sm text-success">{statusNotice}</p> : null}
         {saving && connectionStatus === 'waking' ? (
-          <p role="status" aria-live="polite" className="rounded-control border border-border bg-surface p-3 text-sm">
+          <p role="status" aria-live="polite" className="rounded-control border border-border bg-surface-tint p-3 text-sm">
             {translate(language, 'connection.waking')}
           </p>
         ) : null}
         {message ? <p role="alert" className="text-danger">{message}</p> : null}
         {completedUser ? (
-          <Button type="button" onClick={() => navigate(nextRoute)}>{t('continue')}</Button>
+          <Button type="button" className="rounded-full" onClick={() => navigate('/transition', { replace: true, state: { nextRoute } })}>{t('continue')}</Button>
         ) : (
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" className="rounded-full" disabled={saving}>
             {saving
               ? (mode === 'register' ? t('settingUp') : t('signingIn'))
               : (mode === 'register' ? t('create') : t('signInButton'))}
           </Button>
         )}
-        <Button type="button" className="bg-background text-text" onClick={switchMode} disabled={saving}>
+        <Button type="button" className="border-border bg-surface text-text" onClick={switchMode} disabled={saving}>
           {mode === 'register' ? t('signInMode') : t('registerMode')}
         </Button>
-        <Button type="button" className="bg-background text-text" onClick={() => navigate('/calc')}>
+        <Button type="button" className="border-border bg-surface text-text" onClick={() => navigate('/calc')}>
           {t('back')}
         </Button>
       </form>

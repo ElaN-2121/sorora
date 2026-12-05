@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from './Button.jsx'
-import { getMe, getService } from '../lib/api.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { ApiError, getService } from '../lib/api.js'
 import { translate } from '../i18n/index.js'
 
 function directionsUrl(service) {
@@ -15,29 +16,31 @@ function hasDirections(service) {
 export function ServiceDetail() {
   const { serviceId } = useParams()
   const navigate = useNavigate()
+  const { language, refreshMe } = useAuth()
   const [service, setService] = useState(null)
-  const [language, setLanguage] = useState('en')
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const t = (key) => translate(language, `services.${key}`)
 
   useEffect(() => {
     let active = true
-    Promise.allSettled([getService(serviceId), getMe()]).then(([serviceResult, userResult]) => {
+    Promise.allSettled([getService(serviceId), refreshMe()]).then(([serviceResult]) => {
       if (!active) return
       if (serviceResult.status === 'fulfilled') setService(serviceResult.value)
-      else setError(true)
-      if (userResult.status === 'fulfilled') setLanguage(userResult.value.language || 'en')
+      else {
+        const err = serviceResult.reason
+        setError(err instanceof ApiError && err.message ? err.message : 'loadError')
+      }
       setLoading(false)
     })
     return () => { active = false }
-  }, [serviceId])
+  }, [refreshMe, serviceId])
 
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-2xl content-start gap-4 bg-background px-4 py-8 text-text">
       <Button className="w-fit bg-background text-text" onClick={() => navigate('/services')}>{t('back')}</Button>
       {loading ? <p role="status">{t('loading')}</p> : null}
-      {error || (!loading && !service) ? <p role="alert" className="text-danger">{t('loadError')}</p> : null}
+      {error || (!loading && !service) ? <p role="alert" className="text-danger">{error && error !== 'loadError' ? error : t('loadError')}</p> : null}
       {service ? (
         <>
           <header className="grid gap-2 rounded-card border border-border bg-surface p-4">

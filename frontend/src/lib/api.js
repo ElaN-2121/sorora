@@ -1,23 +1,58 @@
 /**
  * One function per contract endpoint.
  * VITE_USE_MOCK=true returns fixtures. Otherwise calls VITE_API_URL
- * with the session token as a Bearer credential.
- * The token is kept in memory and sessionStorage only.
+ * with the Bearer token from the in-memory auth context.
+ * Authenticated responses are never cached.
  */
 
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK === 'true'
-const API_URL = String(import.meta.env?.VITE_API_URL || '').replace(/\/$/, '')
-const SESSION_KEY = 'session'
+const RAW_API_URL = String(import.meta.env?.VITE_API_URL || '').replace(/\/+$/, '')
+const API_URL = RAW_API_URL
+  ? (RAW_API_URL.endsWith('/api') ? RAW_API_URL : `${RAW_API_URL}/api`)
+  : ''
+
 const OFFLINE_MODE_KEY = 'list-mode'
 const MOCK_PHONE = '0000000000'
 const MOCK_PIN = '0000'
 const LANGUAGES = ['am', 'en', 'om', 'ti']
 const CHECKIN_RESPONSES = ['ok', 'hard', 'help', 'safe', 'snooze']
 
+const DEFAULT_TIMEOUT_MS = 15_000
+const RETRY_TIMEOUT_MS = 35_000
+const WAKE_RETRY_DELAY_MS = 3_000
+const TRANSIENT_STATUSES = new Set([502, 503, 504])
+
 let memoryToken = null
+let tokenGetter = null
+let sessionObserver = null
+let unauthorizedHandler = null
+let connectionObserver = null
+
 let db = blankState()
 let offlineSaveEnabled = readOfflineSaveMode()
 let forceSendFailure = false
+
+/**
+ * Connect the in-memory AuthContext to the API client without creating circular imports.
+ * Returns an unregister cleanup function.
+ */
+export function registerAuthBridge({
+  getToken,
+  onSession,
+  onUnauthorized,
+  onConnectionStatus,
+} = {}) {
+  tokenGetter = typeof getToken === 'function' ? getToken : null
+  sessionObserver = typeof onSession === 'function' ? onSession : null
+  unauthorizedHandler = typeof onUnauthorized === 'function' ? onUnauthorized : null
+  connectionObserver = typeof onConnectionStatus === 'function' ? onConnectionStatus : null
+  return () => {
+    tokenGetter = null
+    sessionObserver = null
+    unauthorizedHandler = null
+    connectionObserver = null
+  }
+}
 
 export function setForceSendFailure(enabled) {
   forceSendFailure = enabled === true
@@ -46,17 +81,18 @@ function setOfflineSaveMode(enabled) {
     if (offlineSaveEnabled) sessionStorage.setItem(OFFLINE_MODE_KEY, 'on')
     else sessionStorage.removeItem(OFFLINE_MODE_KEY)
   } catch {
-    // Offline caching stays disabled for this session if its preference cannot be read.
     offlineSaveEnabled = false
   }
 }
 
-/** Clear volatile mock data and credentials during a quick exit. */
+/** Clear volatile credentials and state during a quick exit. */
 export function resetInMemoryState() {
   memoryToken = null
   forceSendFailure = false
   setOfflineSaveMode(false)
   db = blankState()
+  sessionObserver?.(null)
+  connectionObserver?.({ status: 'connected', message: '' })
   try {
     if (typeof sessionStorage !== 'undefined') sessionStorage.clear()
   } catch {
@@ -65,12 +101,13 @@ export function resetInMemoryState() {
 }
 
 export class ApiError extends Error {
-  constructor(status, error = {}) {
+  constructor(status, error = {}, { isConnectionError = false } = {}) {
     super(error.message || 'The request could not be completed')
     this.name = 'ApiError'
     this.status = status
     this.code = error.code || 'REQUEST_FAILED'
     this.retryAfterSeconds = error.retryAfterSeconds
+    this.isConnectionError = isConnectionError || this.code === 'NETWORK' || this.code === 'TIMEOUT'
     this.error = {
       code: this.code,
       message: this.message,
@@ -82,25 +119,12 @@ export class ApiError extends Error {
 }
 
 export function getSessionToken() {
-  if (memoryToken) return memoryToken
-  try {
-    if (typeof sessionStorage === 'undefined') return null
-    memoryToken = sessionStorage.getItem(SESSION_KEY)
-  } catch {
-    memoryToken = null
-  }
-  return memoryToken
+  const contextToken = tokenGetter ? tokenGetter() : null
+  return contextToken || memoryToken
 }
 
 export function setSessionToken(token) {
   memoryToken = token || null
-  try {
-    if (typeof sessionStorage === 'undefined') return
-    if (memoryToken) sessionStorage.setItem(SESSION_KEY, memoryToken)
-    else sessionStorage.removeItem(SESSION_KEY)
-  } catch {
-    // Storage can be blocked. The in-memory token still works for this page.
-  }
 }
 
 export function getOfflineSaveEnabled() {
@@ -108,7 +132,8 @@ export function getOfflineSaveEnabled() {
 }
 
 export function clearSession() {
-  setSessionToken(null)
+  memoryToken = null
+  sessionObserver?.(null)
 }
 
 function copy(value) {
@@ -128,7 +153,7 @@ function sampleUser(language = 'en') {
     id: 'u1',
     language,
     anonymousCode: 'A7K2',
-    disguise: { name: 'Home', icon: 'circle' },
+    disguise: { name: 'Notes', icon: 'notes' },
     onboarded: false,
     offlineSmsFallback: false,
     offlineSave: false,
@@ -186,7 +211,7 @@ function blankState() {
     ],
     referrals: [],
     reports: new Map(),
-    simSmsMenuState: 'root',
+    simSmsMenuState: 'MAIN',
     consents: [],
     areas: [
       {
@@ -206,6 +231,8 @@ function requireUser() {
   const phone = db.tokens.get(getSessionToken() || '')
   const record = phone ? db.users.get(phone) : null
   if (!record) {
+    clearSession()
+    unauthorizedHandler?.()
     throw new ApiError(401, { code: 'UNAUTHORIZED', message: 'Sign in to continue' })
   }
   return record.user
@@ -222,38 +249,135 @@ function issueToken(phone) {
   return token
 }
 
+function formatRetryWait(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return ''
+  if (seconds < 60) return `${seconds} seconds`
+  const minutes = Math.ceil(seconds / 60)
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+}
+
+function parseApiError(status, data, headers) {
+  const rawError = data && typeof data === 'object' && data.error && typeof data.error === 'object'
+    ? data.error
+    : null
+  const code = rawError?.code || (status === 401 ? 'UNAUTHORIZED' : 'REQUEST_FAILED')
+  let retryAfterSeconds = rawError?.retryAfterSeconds
+  if (retryAfterSeconds == null && headers?.get) {
+    const retryHeader = Number(headers.get('Retry-After'))
+    if (Number.isFinite(retryHeader) && retryHeader > 0) retryAfterSeconds = retryHeader
+  }
+
+  let message = typeof rawError?.message === 'string' && rawError.message.trim()
+    ? rawError.message.trim()
+    : (typeof data?.message === 'string' && data.message.trim() ? data.message.trim() : '')
+
+  if (code === 'LOCKED' && retryAfterSeconds) {
+    const waitText = formatRetryWait(retryAfterSeconds)
+    if (waitText) {
+      message = message ? `${message} (${waitText})` : `Too many failed attempts. Try again in ${waitText}.`
+    }
+  }
+
+  if (!message) {
+    if (status === 401) message = 'Session ended. Sign in to continue.'
+    else if (status === 403) message = 'That action is not allowed.'
+    else if (status === 404) message = 'That could not be found.'
+    else if (status === 429) message = 'Too many attempts. Please wait and try again.'
+    else if (status >= 500) message = 'The server could not complete this request. Please try again.'
+    else message = 'The request could not be completed.'
+  }
+
+  return {
+    code,
+    message,
+    ...(retryAfterSeconds != null ? { retryAfterSeconds } : {}),
+  }
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function performFetch(url, fetchOptions, timeoutMs) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timeoutId = controller && timeoutMs > 0
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : null
+
+  try {
+    const response = await fetch(url, {
+      ...fetchOptions,
+      ...(controller ? { signal: controller.signal } : {}),
+    })
+    return { response, timedOut: false, networkError: false }
+  } catch (error) {
+    return {
+      response: null,
+      timedOut: error?.name === 'AbortError',
+      networkError: true,
+    }
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId)
+  }
+}
+
 async function request(method, path, body, {
   persistToken = false,
   cache = 'no-store',
   publicRequest = false,
-  timeoutMs,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  retryOnColdStart = true,
+  isAuthAttempt = false,
 } = {}) {
   if (!API_URL) {
-    throw new ApiError(0, { code: 'CONFIG', message: 'API base URL is not set' })
+    throw new ApiError(0, { code: 'CONFIG', message: 'API base URL is not set' }, { isConnectionError: true })
   }
+
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (forceSendFailure) headers['x-sim-fail'] = 'true'
+
   const token = getSessionToken()
-  if (token && !publicRequest) headers.Authorization = `Bearer ${token}`
+  const sendingAuth = Boolean(token && !publicRequest)
+  if (sendingAuth) headers.Authorization = `Bearer ${token}`
   if (publicRequest && offlineSaveEnabled) headers['X-Offline-Save'] = 'enabled'
 
-  let response
-  const controller = timeoutMs && typeof AbortController !== 'undefined' ? new AbortController() : null
-  const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache,
-      ...(controller ? { signal: controller.signal } : {}),
-    })
-  } catch {
-    throw new ApiError(0, { code: 'NETWORK', message: 'The request could not be completed' })
-  } finally {
-    if (timeoutId !== null) clearTimeout(timeoutId)
+  // Never cache authenticated responses.
+  const requestCache = sendingAuth || !publicRequest ? 'no-store' : cache
+
+  const fetchOptions = {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: requestCache,
   }
+  const url = `${API_URL}${path}`
+
+  let attempt = await performFetch(url, fetchOptions, timeoutMs)
+  const isTransient = (result) => (
+    result.networkError ||
+    result.timedOut ||
+    (result.response && TRANSIENT_STATUSES.has(result.response.status))
+  )
+
+  if (isTransient(attempt) && retryOnColdStart) {
+    connectionObserver?.({
+      status: 'waking',
+      message: 'Connecting to the server… If it was asleep, this may take a few seconds.',
+    })
+    await delay(WAKE_RETRY_DELAY_MS)
+    attempt = await performFetch(url, fetchOptions, Math.max(timeoutMs, RETRY_TIMEOUT_MS))
+  }
+
+  if (isTransient(attempt)) {
+    const code = attempt.timedOut ? 'TIMEOUT' : 'NETWORK'
+    const message = 'Could not connect to the server. Please check your connection and try again.'
+    connectionObserver?.({ status: 'unreachable', message })
+    throw new ApiError(attempt.response?.status || 0, { code, message }, { isConnectionError: true })
+  }
+
+  const { response } = attempt
+  connectionObserver?.({ status: 'connected', message: '' })
 
   const text = await response.text()
   let data = null
@@ -264,17 +388,33 @@ async function request(method, path, body, {
       data = null
     }
   }
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      data?.error || { code: 'REQUEST_FAILED', message: 'The request could not be completed' },
-    )
+
+  if (response.status === 401) {
+    const parsed = parseApiError(401, data, response.headers)
+    if (!isAuthAttempt) {
+      clearSession()
+      unauthorizedHandler?.()
+    }
+    throw new ApiError(401, parsed)
   }
-  if (persistToken && data && typeof data.token === 'string') setSessionToken(data.token)
-  if (data?.user && typeof data.user.offlineSave === 'boolean') {
-    setOfflineSaveMode(data.user.offlineSave)
+
+  if (!response.ok) {
+    throw new ApiError(response.status, parseApiError(response.status, data, response.headers))
+  }
+
+  if (persistToken && data && typeof data.token === 'string') {
+    setSessionToken(data.token)
+    sessionObserver?.({ token: data.token, user: data.user || null })
+  } else if (path === '/me' && (method === 'GET' || method === 'PATCH') && data) {
+    sessionObserver?.({ token: getSessionToken(), user: data })
+  }
+
+  const profile = data?.user || (path === '/me' ? data : null)
+  if (profile && typeof profile.offlineSave === 'boolean') {
+    setOfflineSaveMode(profile.offlineSave)
     await clearSavedServicesIfDisabled()
   }
+
   return data
 }
 
@@ -300,6 +440,11 @@ function segment(value) {
   return encodeURIComponent(value)
 }
 
+export async function getHealth() {
+  if (USE_MOCK) return { ok: true, timestamp: new Date().toISOString() }
+  return request('GET', '/health', undefined, { publicRequest: true, timeoutMs: 10_000 })
+}
+
 export async function register({ phone, pin, language } = {}) {
   if (USE_MOCK) {
     if (!LANGUAGES.includes(language)) {
@@ -312,9 +457,14 @@ export async function register({ phone, pin, language } = {}) {
     db.users.set(phone, { pin, user })
     db.failed.delete(phone)
     const token = issueToken(phone)
-    return { token, user: copy(user) }
+    const result = { token, user: copy(user) }
+    sessionObserver?.({ token: result.token, user: result.user })
+    return result
   }
-  return request('POST', '/auth/register', { phone, pin, language }, { persistToken: true })
+  return request('POST', '/auth/register', { phone, pin, language }, {
+    persistToken: true,
+    isAuthAttempt: true,
+  })
 }
 
 export async function login({ phone, pin } = {}) {
@@ -342,13 +492,18 @@ export async function login({ phone, pin } = {}) {
         })
       }
       db.failed.set(phone, attempt)
-      throw new ApiError(401, { code: 'INVALID', message: 'Those details do not match' })
+      throw new ApiError(401, { code: 'INVALID_CREDENTIALS', message: 'Invalid phone or PIN' })
     }
     db.failed.delete(phone)
     const token = issueToken(phone)
-    return { token, user: copy(record.user) }
+    const result = { token, user: copy(record.user) }
+    sessionObserver?.({ token: result.token, user: result.user })
+    return result
   }
-  return request('POST', '/auth/login', { phone, pin }, { persistToken: true })
+  return request('POST', '/auth/login', { phone, pin }, {
+    persistToken: true,
+    isAuthAttempt: true,
+  })
 }
 
 export async function getMe() {
@@ -356,14 +511,10 @@ export async function getMe() {
     const user = copy(requireUser())
     setOfflineSaveMode(user.offlineSave)
     await clearSavedServicesIfDisabled()
+    sessionObserver?.({ token: getSessionToken(), user })
     return user
   }
-  const user = await request('GET', '/me')
-  if (typeof user?.offlineSave === 'boolean') {
-    setOfflineSaveMode(user.offlineSave)
-    await clearSavedServicesIfDisabled()
-  }
-  return user
+  return request('GET', '/me')
 }
 
 export async function updateMe(patch = {}) {
@@ -385,21 +536,18 @@ export async function updateMe(patch = {}) {
     if (typeof patch.offlineSmsFallback === 'boolean') user.offlineSmsFallback = patch.offlineSmsFallback
     if (typeof patch.offlineSave === 'boolean') user.offlineSave = patch.offlineSave
     if (typeof patch.reminderEnabled === 'boolean') user.reminderEnabled = patch.reminderEnabled
-    if (patch.reminderTime === null || /^\d{2}:\d{2}$/.test(patch.reminderTime || '')) {
+    if (patch.reminderTime === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(patch.reminderTime || '')) {
       user.reminderTime = patch.reminderTime
     }
     if (typeof patch.offlineSave === 'boolean') {
       setOfflineSaveMode(patch.offlineSave)
       await clearSavedServicesIfDisabled()
     }
-    return copy(user)
+    const updated = copy(user)
+    sessionObserver?.({ token: getSessionToken(), user: updated })
+    return updated
   }
-  const user = await request('PATCH', '/me', patch)
-  if (typeof patch.offlineSave === 'boolean') {
-    setOfflineSaveMode(patch.offlineSave)
-    await clearSavedServicesIfDisabled()
-  }
-  return user
+  return request('PATCH', '/me', patch)
 }
 
 export async function getContacts() {
@@ -443,7 +591,7 @@ export async function deleteContact(id) {
     const index = db.contacts.findIndex((item) => item.id === id)
     if (index === -1) throw notFound()
     db.contacts.splice(index, 1)
-    return { id }
+    return { deleted: true, id }
   }
   return request('DELETE', `/contacts/${segment(id)}`)
 }
@@ -474,7 +622,10 @@ export async function updateEscalation(body = {}) {
     if (
       (firstContact !== 'contacts' && firstContact !== 'none') ||
       typeof body.policeOptIn !== 'boolean' ||
-      typeof body.graceMinutes !== 'number'
+      typeof body.graceMinutes !== 'number' ||
+      !Number.isInteger(body.graceMinutes) ||
+      body.graceMinutes < 1 ||
+      body.graceMinutes > 1440
     ) {
       throw new ApiError(400, { code: 'INVALID', message: 'Choose each option before saving' })
     }
@@ -509,7 +660,7 @@ export async function createAlert({ location, recipientIds = [], includeResponde
     db.alerts.set(alert.id, alert)
     return copy(alert)
   }
-  return request('POST', '/alerts', { location, recipientIds, includeResponder }, { timeoutMs: 15_000 })
+  return request('POST', '/alerts', { location, recipientIds, includeResponder }, { timeoutMs: 12_000 })
 }
 
 export async function cancelAlert(id) {
@@ -517,7 +668,7 @@ export async function cancelAlert(id) {
     requireUser()
     const alert = db.alerts.get(id)
     if (!alert) throw notFound()
-    alert.cancelled = true
+    alert.status = 'cancelled'
     return copy(alert)
   }
   return request('POST', `/alerts/${segment(id)}/cancel`)
@@ -536,7 +687,7 @@ export async function getAlert(id) {
 export async function getPendingCheckins() {
   if (USE_MOCK) {
     requireUser()
-    return copy(db.checkins.filter((item) => item.status === 'pending' || item.status === 'snooze'))
+    return copy(db.checkins.filter((item) => item.status === 'pending' || item.status === 'snoozed'))
   }
   return request('GET', '/checkins/pending')
 }
@@ -545,7 +696,7 @@ export async function createHomeSafeCheckin({ dueInMinutes } = {}) {
   if (USE_MOCK) {
     requireUser()
     const minutes = Number(dueInMinutes)
-    if (!Number.isFinite(minutes) || minutes < 0) {
+    if (!Number.isFinite(minutes) || minutes <= 0) {
       throw new ApiError(400, { code: 'INVALID', message: 'Choose how many minutes' })
     }
     const checkin = {
@@ -568,7 +719,7 @@ export async function respondToCheckin(id, { response } = {}) {
     }
     const checkin = db.checkins.find((item) => item.id === id)
     if (!checkin) throw notFound()
-    checkin.status = response
+    checkin.status = response === 'snooze' ? 'snoozed' : 'responded'
     return copy(checkin)
   }
   return request('POST', `/checkins/${segment(id)}/respond`, { response })
@@ -608,9 +759,11 @@ export async function getServices({ type, q } = {}) {
   if (type) params.set('type', type)
   if (q) params.set('q', q)
   const qs = params.toString()
+  // Only opt-in offline service catalog requests skip Authorization so authenticated responses are never cached.
+  const usePublicCache = offlineSaveEnabled && !qs
   return request('GET', `/services${qs ? `?${qs}` : ''}`, undefined, {
-    cache: 'default',
-    publicRequest: true,
+    cache: usePublicCache ? 'default' : 'no-store',
+    publicRequest: usePublicCache,
   })
 }
 
@@ -631,13 +784,13 @@ export async function createReferral({ serviceId, consent, contactChannel } = {}
     const referral = {
       id: nid('r'),
       serviceId,
-      status: 'requested',
+      status: 'pending',
       caseCode: caseCode(),
     }
     db.referrals.push(referral)
     db.consents.push({
       id: nid('g'),
-      purpose: 'referral',
+      purpose: 'referral_share',
       recipient: service.name,
       grantedAt: new Date().toISOString(),
       revokedAt: null,
@@ -703,7 +856,7 @@ export async function createReport({
     if (!allowed.includes(category)) {
       throw new ApiError(400, { code: 'INVALID', message: 'Choose a category' })
     }
-    const report = { caseCode: caseCode(), status: 'received' }
+    const report = { caseCode: caseCode(), status: 'submitted' }
     db.reports.set(report.caseCode, report)
     return copy(report)
   }
@@ -750,52 +903,51 @@ export async function simSms({ from, text } = {}) {
     const value = String(text || '').trim().toUpperCase()
     const isAm = db.users.get(String(from || ''))?.user.language === 'am'
     const reply = (english, amharic) => isAm ? amharic : english
-    const state = db.simSmsMenuState || 'root'
+    const state = db.simSmsMenuState || 'MAIN'
 
-    if (state === 'stop-confirm') {
-      if (['YES', 'Y', '1'].includes(value)) {
+    if (state === 'WITHDRAW_CONFIRM') {
+      if (['YES', 'Y', '1', 'አዎ'].includes(value)) {
         const revokedAt = new Date().toISOString()
         db.consents = db.consents.map((consent) => consent.revokedAt ? consent : { ...consent, revokedAt })
-        db.simSmsMenuState = 'stopped'
-        return { replies: [reply('Sharing consent withdrawn.', 'የማጋራት ፈቃድ ተነስቷል።')], menuState: db.simSmsMenuState }
+        db.simSmsMenuState = 'MAIN'
+        return { replies: [reply('Sharing stopped and consent revoked.', 'ማጋራት ቆሟል እና ፈቃድ ተሰርዟል።')], menuState: 'MAIN' }
       }
-      if (['NO', 'N', '2'].includes(value)) {
-        db.simSmsMenuState = 'root'
-        return { replies: [reply('Sharing continues. No change was made.', 'ማጋራት ይቀጥላል። ምንም ለውጥ አልተደረገም።')], menuState: db.simSmsMenuState }
-      }
-      return { replies: [reply('Reply YES to withdraw sharing consent or NO to keep it.', 'የማጋራት ፈቃድ ለማንሳት አዎ ወይም ለማስቀጠል አይደለም ብለው ይመልሱ።')], menuState: state }
+      db.simSmsMenuState = 'MAIN'
+      return { replies: [reply('1. Get help\n2. Find a center\n3. Stop sharing / withdraw consent\n4. Make an anonymous report', '1. እርዳታ ለማግኘት\n2. ማዕከል ለመፈለግ\n3. ማጋራትን ለማቆም / ፈቃድ ለመሰረዝ\n4. ስም-አልባ ሪፖርት ለማድረግ')], menuState: 'MAIN' }
     }
 
-    if (state === 'report-category') {
+    if (state === 'REPORT_CATEGORY') {
       const categoryOptions = ['physical', 'sexual', 'emotional', 'economic', 'online', 'other']
       const selected = categoryOptions[Number(value) - 1]
       if (selected) {
         const code = caseCode()
-        db.reports.set(code, { caseCode: code, status: 'received', category: selected, anonymous: true })
-        db.simSmsMenuState = 'report-submitted'
-        return { replies: [reply(`Anonymous report noted. Your case code is ${code}.`, `ማንነት የማይጠቅስ ሪፖርት ተቀብሏል። የጉዳይ ኮድዎ ${code} ነው።`)], menuState: db.simSmsMenuState }
+        db.reports.set(code, { caseCode: code, status: 'submitted', category: selected, anonymous: true })
+        db.simSmsMenuState = 'MAIN'
+        return { replies: [reply(`Anonymous report saved. Your case code is ${code}.`, `ስም-አልባ ሪፖርት ተመዝግቧል። የጉዳይ ኮድ: ${code}።`)], menuState: 'MAIN' }
       }
       return { replies: [reply('Reply with a number from 1 to 6 for a category.', 'ምድብ ለመምረጥ ከ1 እስከ 6 ቁጥር ይመልሱ።')], menuState: state }
     }
 
-    if (['STOP', 'STOP SHARING', 'WITHDRAW'].includes(value)) {
-      db.simSmsMenuState = 'stop-confirm'
-      return { replies: [reply('Stop sharing? Reply YES to withdraw sharing consent or NO to keep it.', 'ማጋራትን ያቁሙ? የማጋራት ፈቃድ ለማንሳት አዎ፣ ለማስቀጠል አይደለም ብለው ይመልሱ።')], menuState: db.simSmsMenuState }
+    if (value === '1') {
+      db.simSmsMenuState = 'HELP_OPTIONS'
+      return { replies: [reply('Support is available at your pace. Reply 1 to browse centers, or 0 for the main menu.', 'በሚመችሽ ፍጥነት ድጋፍ ማግኘት ትችያለሽ። ማዕከላትን ለማየት 1 ይላኩ ወይም ወደ ዋናው ዝርዝር 0 ይላኩ።')], menuState: 'HELP_OPTIONS' }
     }
-    if (['ANONYMOUS REPORT', 'REPORT ANONYMOUS', 'ANONYMOUS'].includes(value)) {
-      db.simSmsMenuState = 'report-category'
-      return { replies: [reply('Choose a category: 1 physical, 2 sexual, 3 emotional, 4 economic, 5 online, 6 other.', 'ምድብ ይምረጡ፦ 1 አካላዊ፣ 2 ወሲባዊ፣ 3 ስሜታዊ፣ 4 ኢኮኖሚያዊ፣ 5 በመስመር ላይ፣ 6 ሌላ።')], menuState: db.simSmsMenuState }
+    if (value === '2') {
+      db.simSmsMenuState = 'FIND_CENTER'
+      return { replies: [reply('Reply with a center number, or 0 for menu:\n1. Sample service (sample)', 'የማዕከሉን ቁጥር ይላኩ ወይም 0 ይላኩ:\n1. Sample service (sample)')], menuState: 'FIND_CENTER' }
     }
-
-    if (value === '1') return { replies: [reply('Noted.', 'ተመዝግቧል።')], menuState: 'checkin' }
-    if (value === '2') return { replies: [reply('Noted.', 'ተመዝግቧል።')], menuState: 'home' }
     if (value === '3') {
-      db.simSmsMenuState = 'stop-confirm'
-      return { replies: [reply('Stop sharing? Reply YES to withdraw sharing consent or NO to keep it.', 'ማጋራትን ያቁሙ? የማጋራት ፈቃድ ለማንሳት አዎ፣ ለማስቀጠል አይደለም ብለው ይመልሱ።')], menuState: db.simSmsMenuState }
+      db.simSmsMenuState = 'WITHDRAW_CONFIRM'
+      return { replies: [reply('Reply 1 to stop sharing and revoke consent, or 0 to cancel.', 'ማጋራትን ለማቆም እና ፈቃድ ለመሰረዝ 1 ይላኩ ወይም ለመሰረዝ 0 ይላኩ።')], menuState: 'WITHDRAW_CONFIRM' }
     }
+    if (value === '4') {
+      db.simSmsMenuState = 'REPORT_CATEGORY'
+      return { replies: [reply('Choose a report category (anonymous):\n1. Physical\n2. Sexual\n3. Emotional\n4. Economic\n5. Online\n6. Other\n0. Back', 'የሪፖርት አይነት ይምረጡ (ስም-አልባ):\n1. አካላዊ\n2. ወሲባዊ\n3. ስሜታዊ\n4. ኢኮኖሚያዊ\n5. የመስመር ላይ\n6. ሌላ\n0. ተመለስ')], menuState: 'REPORT_CATEGORY' }
+    }
+    db.simSmsMenuState = 'MAIN'
     return {
-      replies: [reply('1 Check-in, 2 Home-safe, 3 Stop sharing, ANONYMOUS REPORT to start a report.', '1 ማረጋገጫ፣ 2 ደህና መድረስ፣ 3 ማጋራትን ማቆም፣ ሪፖርት ለመጀመር ANONYMOUS REPORT ይላኩ።')],
-      menuState: 'root',
+      replies: [reply('Reply with a number:\n1. Get help\n2. Find a center\n3. Stop sharing / withdraw consent\n4. Make an anonymous report', 'በቁጥር ይመልሱ:\n1. እርዳታ ለማግኘት\n2. ማዕከል ለመፈለግ\n3. ማጋራትን ለማቆም / ፈቃድ ለመሰረዝ\n4. ስም-አልባ ሪፖርት ለማድረግ')],
+      menuState: 'MAIN',
     }
   }
   return request('POST', '/sim-sms', { from, text })
@@ -835,14 +987,14 @@ export async function getReferralAnalytics() {
 export async function devFastForward({ minutes } = {}) {
   if (USE_MOCK) {
     const amount = Number(minutes)
-    if (!Number.isFinite(amount)) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       throw new ApiError(400, { code: 'INVALID', message: 'Choose how many minutes' })
     }
     const delta = amount * 60 * 1000
     for (const checkin of db.checkins) {
       checkin.dueAt = new Date(new Date(checkin.dueAt).getTime() - delta).toISOString()
     }
-    return { minutes: amount }
+    return { ok: true, minutes: amount, shiftedCount: db.checkins.length }
   }
   return request('POST', '/dev/fast-forward', { minutes })
 }

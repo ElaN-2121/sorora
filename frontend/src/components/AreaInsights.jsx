@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from './Button.jsx'
-import { getAreas, getMe } from '../lib/api.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { ApiError, getAreas } from '../lib/api.js'
 import { translate } from '../i18n/index.js'
 
 const AreaInsightMap = lazy(() => import('./AreaInsightMap.jsx').then((module) => ({ default: module.AreaInsightMap })))
@@ -22,29 +23,31 @@ function hasCenter(area) {
 
 export function AreaInsights() {
   const navigate = useNavigate()
-  const [language, setLanguage] = useState('en')
+  const { language, refreshMe } = useAuth()
   const [areas, setAreas] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const t = useCallback((key) => translate(language, `areaInsights.${key}`), [language])
   const label = useCallback((key) => t(`levels.${key}`), [t])
   const mappedAreas = useMemo(() => areas.filter(hasCenter), [areas])
 
   useEffect(() => {
     let active = true
-    Promise.allSettled([getAreas(), getMe()]).then(([areaResult, userResult]) => {
+    Promise.allSettled([getAreas(), refreshMe()]).then(([areaResult]) => {
       if (!active) return
       if (areaResult.status === 'fulfilled') setAreas(areaResult.value)
-      else setError(true)
-      if (userResult.status === 'fulfilled') setLanguage(userResult.value.language || 'en')
+      else {
+        const err = areaResult.reason
+        setError(err instanceof ApiError && err.message ? err.message : 'loadError')
+      }
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [refreshMe])
 
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-5xl content-start gap-5 bg-background px-4 py-8 text-text">
       <Button className="w-fit bg-background text-text" onClick={() => navigate('/app')}>{t('back')}</Button>
-      <header className="grid gap-2">
+      <header className="grid gap-2 pr-28">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p>{t('privacyNote')}</p>
         {areas.some((area) => area.sample === true) ? <span className="w-fit rounded-control border border-warning px-3 py-2 text-sm font-semibold text-warning">{t('sampleData')}</span> : null}
@@ -53,7 +56,7 @@ export function AreaInsights() {
       <section className="grid gap-3" aria-labelledby="area-map-heading">
         <h2 id="area-map-heading" className="text-xl font-semibold">{t('map')}</h2>
         {loading ? <p role="status">{t('loading')}</p> : null}
-        {error ? <p role="alert" className="text-danger">{t('loadError')}</p> : null}
+        {error ? <p role="alert" className="text-danger">{error === 'loadError' ? t('loadError') : error}</p> : null}
         {!loading && !error && areas.length === 0 ? <p>{t('none')}</p> : null}
         {!loading && mappedAreas.length > 0 ? (
           <Suspense fallback={<p role="status">{t('mapLoading')}</p>}>

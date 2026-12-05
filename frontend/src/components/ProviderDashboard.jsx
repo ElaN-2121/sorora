@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from './Button.jsx'
-import { getMe, getReferralAnalytics } from '../lib/api.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { ApiError, getReferralAnalytics } from '../lib/api.js'
 import { translate } from '../i18n/index.js'
 
 function percentage(value, language) {
@@ -21,34 +22,36 @@ function count(value, language) {
 
 export function ProviderDashboard() {
   const navigate = useNavigate()
-  const [language, setLanguage] = useState('en')
+  const { language, refreshMe } = useAuth()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const t = (key) => translate(language, `providerDashboard.${key}`)
 
   useEffect(() => {
     let active = true
-    Promise.allSettled([getReferralAnalytics(), getMe()]).then(([analyticsResult, userResult]) => {
+    Promise.allSettled([getReferralAnalytics(), refreshMe()]).then(([analyticsResult]) => {
       if (!active) return
       if (analyticsResult.status === 'fulfilled') setData(analyticsResult.value)
-      else setError(true)
-      if (userResult.status === 'fulfilled') setLanguage(userResult.value.language || 'en')
+      else {
+        const err = analyticsResult.reason
+        setError(err instanceof ApiError && err.message ? err.message : 'loadError')
+      }
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [refreshMe])
 
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-5xl content-start gap-5 bg-background px-4 py-8 pr-24 text-text">
+    <main className="mx-auto grid min-h-dvh w-full max-w-5xl content-start gap-5 bg-background px-4 py-8 text-text">
       <Button className="w-fit bg-background text-text" onClick={() => navigate('/app')}>{t('back')}</Button>
-      <header className="grid gap-2">
+      <header className="grid gap-2 pr-28">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p>{t('aggregateNote')}</p>
         {data?.sample === true ? <span className="w-fit rounded-control border border-warning px-3 py-2 text-sm font-semibold text-warning">{t('sampleData')}</span> : null}
       </header>
 
       {loading ? <p role="status">{t('loading')}</p> : null}
-      {error ? <p role="alert" className="text-danger">{t('loadError')}</p> : null}
+      {error ? <p role="alert" className="text-danger">{error === 'loadError' ? t('loadError') : error}</p> : null}
       {data?.suppressed === true ? (
         <section className="grid gap-2 rounded-card border border-border bg-surface p-4" role="status" aria-live="polite">
           <h2 className="text-lg font-semibold">{t('suppressedTitle')}</h2>

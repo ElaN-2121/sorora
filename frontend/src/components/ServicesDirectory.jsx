@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from './Button.jsx'
 import { Input } from './Input.jsx'
-import { clearSavedServices, getMe, getOfflineSaveEnabled, getServices } from '../lib/api.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { ApiError, clearSavedServices, getOfflineSaveEnabled, getServices } from '../lib/api.js'
 import { translate } from '../i18n/index.js'
 
 const ServiceMap = lazy(() => import('./ServiceMap.jsx').then((module) => ({ default: module.ServiceMap })))
@@ -13,13 +14,13 @@ function hasCoordinates(service) {
 
 export function ServicesDirectory() {
   const navigate = useNavigate()
+  const { language, user, refreshMe } = useAuth()
   const [services, setServices] = useState([])
-  const [language, setLanguage] = useState('en')
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
-  const [offlineSave, setOfflineSave] = useState(getOfflineSaveEnabled)
+  const [offlineSave, setOfflineSave] = useState(() => user?.offlineSave === true || getOfflineSaveEnabled())
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const [clearMessage, setClearMessage] = useState('')
   const t = (key) => translate(language, `directory.${key}`)
 
@@ -27,26 +28,26 @@ export function ServicesDirectory() {
     let active = true
     async function load() {
       try {
-        const user = await getMe()
-        if (active) {
-          setLanguage(user.language || 'en')
-          setOfflineSave(user.offlineSave === true)
-        }
+        const profile = await refreshMe()
+        if (active) setOfflineSave(profile.offlineSave === true)
       } catch {
         // The list request can still use the opt-in cache stored for this session.
       }
       try {
         const entries = await getServices()
-        if (active) setServices(entries)
-      } catch {
-        if (active) setError(true)
+        if (active) {
+          setServices(entries)
+          setError('')
+        }
+      } catch (err) {
+        if (active) setError(err instanceof ApiError && err.message ? err.message : 'loadError')
       } finally {
         if (active) setLoading(false)
       }
     }
     void load()
     return () => { active = false }
-  }, [])
+  }, [refreshMe])
 
   const types = useMemo(() => [...new Set(services.map((service) => service.type).filter(Boolean))].sort(), [services])
   const filteredServices = useMemo(() => {
@@ -89,7 +90,7 @@ export function ServicesDirectory() {
             id="service-type"
             value={type}
             onChange={(event) => setType(event.target.value)}
-            className="min-h-control rounded-control border border-border bg-surface px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="min-h-control w-full max-w-full rounded-control border border-border bg-surface px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <option value="">{t('allTypes')}</option>
             {types.map((serviceType) => <option key={serviceType} value={serviceType}>{serviceType}</option>)}
@@ -98,7 +99,7 @@ export function ServicesDirectory() {
       </section>
 
       {loading ? <p role="status">{t('loading')}</p> : null}
-      {error ? <p role="alert" className="text-danger">{t('loadError')}</p> : null}
+      {error ? <p role="alert" className="text-danger">{error === 'loadError' ? t('loadError') : error}</p> : null}
       {!loading && !error && filteredServices.length === 0 ? <p>{t('none')}</p> : null}
 
       {!loading && mappedServices.length > 0 ? (

@@ -5,19 +5,14 @@ import { Input } from './Input.jsx'
 import { Toggle } from './Toggle.jsx'
 import { languages, translate } from '../i18n/index.js'
 import {
+  ApiError,
   createContact,
   getContacts,
+  getEscalation,
   getMe,
   updateEscalation,
   updateMe,
 } from '../lib/api.js'
-
-const languageNames = {
-  am: 'Amharic',
-  om: 'Afaan Oromoo',
-  ti: 'Tigrinya',
-  en: 'English',
-}
 
 const escalationOptions = [
   {
@@ -52,6 +47,7 @@ export function Onboarding() {
   const [contactName, setContactName] = useState('')
   const [contactPhone, setContactPhone] = useState('')
   const [escalationChoice, setEscalationChoice] = useState('')
+  const [escalationSkipped, setEscalationSkipped] = useState(false)
   const [choices, setChoices] = useState(initialChoices)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -60,15 +56,21 @@ export function Onboarding() {
 
   useEffect(() => {
     let active = true
-    Promise.allSettled([getMe(), getContacts()]).then(([profileResult, contactsResult]) => {
+    Promise.allSettled([getMe(), getContacts(), getEscalation()]).then(([profileResult, contactsResult, escalationResult]) => {
       if (!active) return
       if (profileResult.status === 'fulfilled') {
         setLanguage(profileResult.value.language || 'en')
         if (profileResult.value.onboarded) navigate('/app', { replace: true })
       } else {
-        setMessage(t('onboarding.loadError'))
+        setMessage(translate('en', 'onboarding.loadError'))
       }
       if (contactsResult.status === 'fulfilled') setContacts(contactsResult.value)
+      if (escalationResult.status === 'fulfilled' && escalationResult.value?.configured === true) {
+        const esc = escalationResult.value
+        if (esc.firstContact === 'contacts') setEscalationChoice('contacts')
+        else if (esc.policeOptIn === true) setEscalationChoice('police')
+        else setEscalationChoice('none')
+      }
       setLoading(false)
     })
     return () => { active = false }
@@ -83,8 +85,8 @@ export function Onboarding() {
       setContacts((current) => [...current, savedContact])
       setContactName('')
       setContactPhone('')
-    } catch {
-      setMessage(t('onboarding.contactError'))
+    } catch (error) {
+      setMessage(error instanceof ApiError && error.message ? error.message : t('onboarding.contactError'))
     }
   }
 
@@ -92,14 +94,15 @@ export function Onboarding() {
     setSaving(true)
     setMessage('')
     try {
-      const selected = escalationChoice || 'none'
-      const escalation = selected === 'contacts'
-        ? { firstContact: 'contacts', policeOptIn: false }
-        : selected === 'police'
-          ? { firstContact: 'none', policeOptIn: true }
-          : { firstContact: 'none', policeOptIn: false }
+      if (!escalationSkipped && escalationChoice) {
+        const escalation = escalationChoice === 'contacts'
+          ? { firstContact: 'contacts', policeOptIn: false }
+          : escalationChoice === 'police'
+            ? { firstContact: 'none', policeOptIn: true }
+            : { firstContact: 'none', policeOptIn: false }
 
-      await updateEscalation({ ...escalation, graceMinutes: 0 })
+        await updateEscalation({ ...escalation, graceMinutes: 5 })
+      }
       await updateMe({
         language,
         onboarded: true,
@@ -109,8 +112,8 @@ export function Onboarding() {
         reminderTime: optionalChoices.reminderEnabled ? optionalChoices.reminderTime : null,
       })
       navigate('/app', { replace: true })
-    } catch {
-      setMessage(t('onboarding.saveError'))
+    } catch (error) {
+      setMessage(error instanceof ApiError && error.message ? error.message : t('onboarding.saveError'))
     } finally {
       setSaving(false)
     }
@@ -118,7 +121,10 @@ export function Onboarding() {
 
   function skipStep() {
     setMessage('')
-    if (step === 2) setEscalationChoice('none')
+    if (step === 2) {
+      setEscalationChoice('')
+      setEscalationSkipped(true)
+    }
     if (step === 3) {
       setChoices(initialChoices)
       void finish(initialChoices)
@@ -138,6 +144,7 @@ export function Onboarding() {
         setMessage(t('onboarding.escalationRequired'))
         return
       }
+      setEscalationSkipped(false)
       setStep(3)
     } else {
       if (choices.reminderEnabled && !choices.reminderTime) {
@@ -176,7 +183,7 @@ export function Onboarding() {
               >
                 {languages.map(({ code, complete }) => (
                   <option key={code} value={code}>
-                    {languageNames[code]}{complete ? '' : ` — ${translate(language, 'comingSoon')}`}
+                    {translate(language, `languages.${code}`)}{complete ? '' : ` — ${translate(language, 'comingSoon')}`}
                   </option>
                 ))}
               </select>
@@ -217,7 +224,7 @@ export function Onboarding() {
                     name="escalation-choice"
                     value={option.value}
                     checked={escalationChoice === option.value}
-                    onChange={() => setEscalationChoice(option.value)}
+                    onChange={() => { setEscalationChoice(option.value); setEscalationSkipped(false) }}
                     className="mt-1 size-5 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   />
                   <span className="grid gap-1">

@@ -2,6 +2,20 @@
 @import 'tailwindcss';
 @config '../tailwind.config.js';
 
+@theme {
+  --color-primary: #3c5268;
+  --color-primary-contrast: #ffffff;
+  --color-background: #ffffff;
+  --color-surface: #f5f5f5;
+  --color-text: #242424;
+  --color-text-muted: #626262;
+  --color-border: #777777;
+  --color-danger: #9f2d2d;
+  --color-warning: #8a5a00;
+  --color-success: #246b45;
+  --color-focus: #1d4ed8;
+}
+
 body {
   @apply bg-background font-sans text-text;
 }

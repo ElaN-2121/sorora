@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from './Button.jsx'
-import { ApiError, login } from '../lib/api.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { ApiError } from '../lib/api.js'
 import { evaluateExpression, formatResult } from '../lib/calculator.js'
 
 const PHONE_KEY = 'account'
@@ -78,6 +79,7 @@ function preview(expression, angleMode) {
 
 export function Calculator({ onSetup }) {
   const navigate = useNavigate()
+  const { signIn, connectionStatus, clearConnectionError } = useAuth()
   const [expression, setExpression] = useState('')
   const [result, setResult] = useState('')
   const [answer, setAnswer] = useState(0)
@@ -85,6 +87,8 @@ export function Calculator({ onSetup }) {
   const [angleMode, setAngleMode] = useState('DEG')
   const [inverse, setInverse] = useState(false)
   const [justEvaluated, setJustEvaluated] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState('')
   const holdTimer = useRef(null)
 
   const clearHold = useCallback(() => {
@@ -97,14 +101,18 @@ export function Calculator({ onSetup }) {
   function enter(value, startsNewEntry = true) {
     setExpression((current) => (justEvaluated && startsNewEntry ? value : current + value))
     setResult('')
+    setConnectError('')
     setJustEvaluated(false)
   }
 
   async function calculate() {
-    if (!expression) return
-    if (/^\d{4,6}$/.test(expression) && storedPhone()) {
+    if (!expression || connecting) return
+    setConnectError('')
+    const phone = storedPhone()
+    if (/^\d{4,8}$/.test(expression) && phone) {
+      setConnecting(true)
       try {
-        const session = await login({ phone: storedPhone(), pin: expression })
+        const session = await signIn({ phone, pin: expression })
         navigate(session.user?.onboarded ? '/app' : '/onboarding')
         return
       } catch (error) {
@@ -113,6 +121,14 @@ export function Calculator({ onSetup }) {
           setJustEvaluated(true)
           return
         }
+        if (error instanceof ApiError && error.isConnectionError) {
+          setConnectError(error.message || 'Could not connect. Try again.')
+          setResult('Error')
+          setJustEvaluated(true)
+          return
+        }
+      } finally {
+        setConnecting(false)
       }
     }
     try {
@@ -135,6 +151,7 @@ export function Calculator({ onSetup }) {
       return
     }
     setResult('')
+    setConnectError('')
     setJustEvaluated(false)
   }
 
@@ -146,11 +163,14 @@ export function Calculator({ onSetup }) {
       case 'clear':
         setExpression('')
         setResult('')
+        setConnectError('')
+        clearConnectionError()
         setJustEvaluated(false)
         break
       case 'backspace':
         setExpression((current) => current.slice(0, -1))
         setResult('')
+        setConnectError('')
         setJustEvaluated(false)
         break
       case 'equals':
@@ -274,9 +294,26 @@ export function Calculator({ onSetup }) {
           {expression || '0'}
         </p>
         <output className="min-h-12 break-all text-4xl font-medium" aria-live="polite" aria-label="Result">
-          {shownResult}
+          {connecting ? '…' : shownResult}
         </output>
       </section>
+      {connecting ? (
+        <p role="status" aria-live="polite" className="mb-3 rounded-control border border-border bg-surface px-3 py-2 text-sm text-text">
+          {connectionStatus === 'waking' ? 'Connecting… server may be waking up.' : 'Connecting…'}
+        </p>
+      ) : null}
+      {connectError ? (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-control border border-danger bg-surface px-3 py-2 text-sm text-danger">
+          <span>Could not connect. Check your connection and try again.</span>
+          <Button
+            className="bg-background text-text"
+            onClick={() => void calculate()}
+            aria-label="Retry connection"
+          >
+            Try again
+          </Button>
+        </div>
+      ) : null}
       <div className="grid flex-1 grid-cols-5 gap-2 sm:grid-cols-6" aria-label="Calculator keys">
         {keyRows.flat().map((key, index) => {
           const label = key.action === 'angle' ? angleMode : key.inverseLabel && inverse ? key.inverseLabel : key.label
@@ -287,6 +324,7 @@ export function Calculator({ onSetup }) {
               className={`w-full px-1 ${key.primary ? 'bg-primary text-primary-contrast' : 'bg-surface text-text'} ${isSelected ? 'border-primary' : 'border-border'}`}
               aria-label={key.aria || label}
               aria-pressed={['angle', 'inverse'].includes(key.action) ? (key.action === 'angle' ? angleMode === 'RAD' : inverse) : undefined}
+              disabled={connecting && key.action === 'equals'}
               onClick={() => applyKey(key)}
             >
               {label}

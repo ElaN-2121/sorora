@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from './Button.jsx'
-import { getMe, simSms } from '../lib/api.js'
+import { ApiError, getMe, simSms } from '../lib/api.js'
 import { translate } from '../i18n/index.js'
 
 const PHONE_KEY = 'account'
@@ -18,11 +18,12 @@ function savedPhone() {
 export function PhoneSimulator() {
   const navigate = useNavigate()
   const [language, setLanguage] = useState('en')
+  const [fromPhone, setFromPhone] = useState(savedPhone)
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState([])
   const [menuState, setMenuState] = useState('')
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const t = (key) => translate(language, `phoneSimulator.${key}`)
 
   useEffect(() => {
@@ -40,17 +41,22 @@ export function PhoneSimulator() {
   async function send(event) {
     event.preventDefault()
     const text = draft.trim()
+    const cleanedFrom = fromPhone.trim().replace(/[\s\-().]/g, '')
+    if (!/^\+?\d{7,15}$/.test(cleanedFrom)) {
+      setError(t('fromRequired'))
+      return
+    }
     if (!text || sending) return
     setSending(true)
-    setError(false)
+    setError('')
     setMessages((current) => [...current, { role: 'you', text }])
     setDraft('')
     try {
-      const response = await simSms({ from: savedPhone(), text })
+      const response = await simSms({ from: cleanedFrom, text })
       setMenuState(response.menuState || '')
       setMessages((current) => [...current, ...(response.replies || []).map((reply) => ({ role: 'service', text: reply }))])
-    } catch {
-      setError(true)
+    } catch (err) {
+      setError(err instanceof ApiError && err.message ? err.message : t('sendError'))
     } finally {
       setSending(false)
     }
@@ -63,16 +69,29 @@ export function PhoneSimulator() {
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-xl content-start gap-4 bg-background px-4 py-6 text-text">
       <Button className="w-fit bg-background text-text" onClick={() => navigate('/app')}>{t('back')}</Button>
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 pr-28">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <span className="rounded-control border border-warning px-3 py-2 text-sm font-bold text-warning" role="status">SIMULATION</span>
+        <span className="rounded-control border border-warning px-3 py-2 text-sm font-bold text-warning" role="status">{translate(language, 'simulationLabel')}</span>
       </header>
-      <label className="grid max-w-xs gap-2 font-medium" htmlFor="phone-language">{t('language')}
-        <select id="phone-language" value={language} onChange={(event) => setLanguage(event.target.value)} className="min-h-control rounded-control border border-border bg-surface px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-          <option value="am">{t('amharic')}</option>
-          <option value="en">{t('english')}</option>
-        </select>
-      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-2 font-medium" htmlFor="phone-language">{t('language')}
+          <select id="phone-language" value={language} onChange={(event) => setLanguage(event.target.value)} className="min-h-control rounded-control border border-border bg-surface px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            <option value="am">{t('amharic')}</option>
+            <option value="en">{t('english')}</option>
+          </select>
+        </label>
+        <label className="grid gap-2 font-medium" htmlFor="phone-from">{t('fromLabel')}
+          <input
+            id="phone-from"
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            value={fromPhone}
+            onChange={(event) => setFromPhone(event.target.value)}
+            className="min-h-control rounded-control border border-border bg-surface px-field-x text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          />
+        </label>
+      </div>
 
       <section className="mx-auto grid w-full max-w-sm gap-4 rounded-card border-2 border-border bg-surface p-4 shadow-md" aria-label={t('phoneLabel')}>
         <div className="grid min-h-72 content-start gap-3 rounded-card border border-border bg-background p-3" aria-label={t('messageHistory')} aria-live="polite" aria-relevant="additions">
@@ -102,10 +121,10 @@ export function PhoneSimulator() {
             <textarea id="sms-draft" value={draft} maxLength={160} onChange={(event) => setDraft(event.target.value)} className="min-h-20 rounded-control border border-border bg-background p-3 text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" className="bg-background text-text" onClick={() => startKeyword('STOP SHARING')}>{t('stopKeyword')}</Button>
-            <Button type="button" className="bg-background text-text" onClick={() => startKeyword('ANONYMOUS REPORT')}>{t('reportKeyword')}</Button>
+            <Button type="button" className="bg-background text-text" onClick={() => startKeyword('3')}>{t('stopMenu')}</Button>
+            <Button type="button" className="bg-background text-text" onClick={() => startKeyword('4')}>{t('reportMenu')}</Button>
           </div>
-          {error ? <p role="alert" className="text-danger">{t('sendError')}</p> : null}
+          {error ? <p role="alert" className="text-danger">{error}</p> : null}
           <Button type="submit" disabled={!draft.trim() || sending}>{sending ? t('sending') : t('send')}</Button>
         </form>
         <fieldset className="grid grid-cols-3 gap-2" aria-label={t('keypad')}>
@@ -123,13 +142,44 @@ export function PhoneSimulator() {
 }
 
 function menuStateLabel(state, t) {
-  const known = ['root', 'checkin', 'home', 'stopped', 'stop-confirm', 'report-category', 'report-submitted']
+  const known = ['MAIN', 'HELP_OPTIONS', 'FIND_CENTER', 'WITHDRAW_CONFIRM', 'REPORT_CATEGORY', 'root', 'checkin', 'home', 'stopped', 'stop-confirm', 'report-category', 'report-submitted']
   return known.includes(state) ? t(`menus.${state}`) : t('menus.unknown')
 }
 
 function menuItems(state, t) {
-  if (state === 'stop-confirm') return [{ label: t('yes'), value: 'YES' }, { label: t('no'), value: 'NO' }]
-  if (state === 'report-category') return ['physical', 'sexual', 'emotional', 'economic', 'online', 'other'].map((category, index) => ({ label: `${index + 1}. ${t(`categories.${category}`)}`, value: String(index + 1) }))
-  if (['stopped', 'report-submitted'].includes(state)) return [{ label: t('checkinMenu'), value: '1' }, { label: t('homeMenu'), value: '2' }]
-  return [{ label: t('checkinMenu'), value: '1' }, { label: t('homeMenu'), value: '2' }, { label: t('stopKeyword'), value: 'STOP SHARING' }, { label: t('reportKeyword'), value: 'ANONYMOUS REPORT' }]
+  if (state === 'WITHDRAW_CONFIRM') {
+    return [{ label: t('yes'), value: '1' }, { label: t('mainMenu'), value: '0' }]
+  }
+  if (state === 'REPORT_CATEGORY') {
+    return [
+      ...['physical', 'sexual', 'emotional', 'economic', 'online', 'other'].map((category, index) => ({ label: `${index + 1}. ${t(`categories.${category}`)}`, value: String(index + 1) })),
+      { label: t('mainMenu'), value: '0' },
+    ]
+  }
+  if (state === 'HELP_OPTIONS') {
+    return [{ label: t('findCenterFromHelp'), value: '1' }, { label: t('mainMenu'), value: '0' }]
+  }
+  if (state === 'FIND_CENTER') {
+    return [
+      { label: '1', value: '1' },
+      { label: '2', value: '2' },
+      { label: '3', value: '3' },
+      { label: t('mainMenu'), value: '0' },
+    ]
+  }
+  return [
+    { label: t('helpMenu'), value: '1' },
+    { label: t('findCenterMenu'), value: '2' },
+    { label: t('stopMenu'), value: '3' },
+    { label: t('reportMenu'), value: '4' },
+    { label: languageToggleLabel(t), value: languageToggleValue(t) },
+  ]
+}
+
+function languageToggleLabel(t) {
+  return t('language') === 'ቋንቋ' ? t('englishCode') : t('amharicCode')
+}
+
+function languageToggleValue(t) {
+  return t('language') === 'ቋንቋ' ? 'EN' : 'AM'
 }

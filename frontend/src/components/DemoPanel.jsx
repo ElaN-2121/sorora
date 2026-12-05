@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from './Button.jsx'
 import { Toggle } from './Toggle.jsx'
-import { devFastForward, devSeed, getForceSendFailure, getMe, setForceSendFailure } from '../lib/api.js'
+import { ApiError, devFastForward, devSeed, getForceSendFailure, getMe, setForceSendFailure } from '../lib/api.js'
 import { translate } from '../i18n/index.js'
 
 export function DemoPanel() {
@@ -14,6 +14,7 @@ export function DemoPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [shiftedCount, setShiftedCount] = useState(null)
   const t = (key) => translate(language, `demo.${key}`)
 
   useEffect(() => {
@@ -29,11 +30,13 @@ export function DemoPanel() {
     setBusy(true)
     setError('')
     setMessage('')
+    setShiftedCount(null)
     try {
-      await devFastForward({ minutes: Number(minutes) })
+      const res = await devFastForward({ minutes: Number(minutes) })
+      setShiftedCount(typeof res?.shiftedCount === 'number' ? res.shiftedCount : null)
       setMessage('fastForwardDone')
-    } catch {
-      setError('actionError')
+    } catch (err) {
+      setError(err instanceof ApiError && err.message ? err.message : t('actionError'))
     } finally {
       setBusy(false)
     }
@@ -43,11 +46,12 @@ export function DemoPanel() {
     setBusy(true)
     setError('')
     setMessage('')
+    setShiftedCount(null)
     try {
       await devSeed()
       setMessage('seedDone')
-    } catch {
-      setError('actionError')
+    } catch (err) {
+      setError(err instanceof ApiError && err.message ? err.message : t('actionError'))
     } finally {
       setBusy(false)
     }
@@ -58,13 +62,14 @@ export function DemoPanel() {
     setForceFailure(enabled)
     setForceSendFailure(enabled)
     setMessage(enabled ? 'failureOn' : 'failureOff')
+    setShiftedCount(null)
     setError('')
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-2xl content-start gap-5 bg-background px-4 py-8 pr-24 text-text">
+    <main className="mx-auto grid min-h-dvh w-full max-w-2xl content-start gap-5 bg-background px-4 py-8 text-text">
       <Button className="w-fit bg-background text-text" onClick={() => navigate('/app')}>{t('back')}</Button>
-      <header className="grid gap-2">
+      <header className="grid gap-2 pr-28">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold">{t('title')}</h1>
           <span className="rounded-control border border-warning px-3 py-2 text-sm font-bold text-warning">{t('simulation')}</span>
@@ -73,7 +78,7 @@ export function DemoPanel() {
       </header>
 
       {loading ? <p role="status">{t('loading')}</p> : null}
-      {error ? <p role="alert" className="text-danger">{t(error)}</p> : null}
+      {error ? <p role="alert" className="text-danger">{['loadError', 'actionError'].includes(error) ? t(error) : error}</p> : null}
 
       <section className="grid gap-4 rounded-card border border-border bg-surface p-4" aria-labelledby="time-heading">
         <h2 id="time-heading" className="text-xl font-semibold">{t('timeTitle')}</h2>
@@ -109,7 +114,12 @@ export function DemoPanel() {
         </Button>
       </section>
 
-      {message ? <p role="status" aria-live="polite">{t(message)}</p> : null}
+      {message ? (
+        <p role="status" aria-live="polite">
+          {t(message)}
+          {message === 'fastForwardDone' && shiftedCount != null ? ` (${t('shiftedCount').replace('{count}', String(shiftedCount))})` : ''}
+        </p>
+      ) : null}
     </main>
   )
 }

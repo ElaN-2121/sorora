@@ -5,6 +5,8 @@
  * Authenticated responses are never cached.
  */
 
+import areaInsightSeed from '../config/area_insight_seed.json'
+
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK === 'true'
 const RAW_API_URL = String(import.meta.env?.VITE_API_URL || '').replace(/\/+$/, '')
 const API_URL = RAW_API_URL
@@ -213,17 +215,26 @@ function blankState() {
     reports: new Map(),
     simSmsMenuState: 'MAIN',
     consents: [],
-    areas: [
-      {
-        zoneId: 'z1',
-        name: 'Sample zone',
+    areas: areaInsightSeed.zones.map((zone) => {
+      const bandToLevel = {
+        hidden: 'insufficient',
+        few: 'low',
+        some: 'medium',
+        many: 'high',
+      }
+      const suppressed = zone.band === 'hidden' || zone.reports < areaInsightSeed.minReportsToShow
+      return {
+        zoneId: zone.id,
+        name: zone.name,
         center: { lat: 0, lng: 0 },
-        reportCount: 0,
-        level: 'insufficient',
+        reportCount: suppressed ? 0 : zone.reports,
+        level: suppressed ? 'insufficient' : (bandToLevel[zone.band] || 'insufficient'),
+        types: suppressed ? {} : { ...zone.types },
+        windowDays: areaInsightSeed.windowDays,
         lastUpdated: new Date().toISOString(),
         sample: true,
-      },
-    ],
+      }
+    }),
   }
 }
 

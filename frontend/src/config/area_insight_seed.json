@@ -1,0 +1,90 @@
+{
+ "note": "SAMPLE seed data for the demo. Not real reports.",
+ "windowDays": 90,
+ "halfLifeDays": 30,
+ "minReportsToShow": 5,
+ "bands": {
+  "few": "5-9",
+  "some": "10-19",
+  "many": "20+"
+ },
+ "zones": [
+  {
+   "id": "bole",
+   "name": "Bole",
+   "reports": 12,
+   "band": "some",
+   "types": {
+    "poor_lighting": 7,
+    "harassment": 4,
+    "unsafe_transport": 3
+   }
+  },
+  {
+   "id": "kirkos",
+   "name": "Kirkos",
+   "reports": 23,
+   "band": "many",
+   "types": {
+    "harassment": 11,
+    "stalking": 6,
+    "poor_lighting": 9
+   }
+  },
+  {
+   "id": "arada",
+   "name": "Arada",
+   "reports": 8,
+   "band": "few",
+   "types": {
+    "harassment": 4,
+    "unsafe_transport": 3
+   }
+  },
+  {
+   "id": "lideta",
+   "name": "Lideta",
+   "reports": 6,
+   "band": "few",
+   "types": {
+    "poor_lighting": 4,
+    "harassment": 2
+   }
+  },
+  {
+   "id": "kolfe_keranio",
+   "name": "Kolfe Keranio",
+   "reports": 15,
+   "band": "some",
+   "types": {
+    "poor_lighting": 8,
+    "harassment": 5,
+    "unsafe_transport": 4
+   }
+  },
+  {
+   "id": "nifas_silk_lafto",
+   "name": "Nifas Silk-Lafto",
+   "reports": 5,
+   "band": "few",
+   "types": {
+    "poor_lighting": 3,
+    "harassment": 2
+   }
+  },
+  {
+   "id": "yeka",
+   "name": "Yeka",
+   "reports": 3,
+   "band": "hidden",
+   "types": {}
+  },
+  {
+   "id": "addis_ketema",
+   "name": "Addis Ketema",
+   "reports": 2,
+   "band": "hidden",
+   "types": {}
+  }
+ ]
+}

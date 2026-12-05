@@ -66,7 +66,7 @@ export function ServiceMap({ services, onSelect, sampleLabel }) {
     else if (bounds.length > 1) mapRef.current?.fitBounds(bounds, { padding: [24, 24] })
   }, [sampleLabel, services])
 
-  return <div ref={elementRef} className="h-80 w-full rounded-card border border-border" role="region" aria-label="Map of services" />
+  return <div ref={elementRef} className="h-80 w-full rounded-card border border-border bg-surface-mint" role="region" aria-label="Map of services" />
 }
 
 function escapeHtml(value) {

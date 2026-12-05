@@ -1,18 +1,20 @@
 /**
- * Placeholder theme values. Keep presentation values here so components use
+ * Theme tokens for Sorora. Keep presentation values here so components use
  * semantic utilities instead of embedding visual choices.
  */
 export default {
   theme: {
     extend: {
       colors: {
-        primary: '#3c5268',
+        primary: '#5B4B8A',
         'primary-contrast': '#ffffff',
-        background: '#ffffff',
-        surface: '#f5f5f5',
-        text: '#242424',
-        'text-muted': '#626262',
-        border: '#777777',
+        background: '#FBF7F2',
+        surface: '#ffffff',
+        'surface-lavender': '#EEE9F5',
+        'surface-mint': '#E2ECE6',
+        text: '#2B2433',
+        'text-muted': '#6B6475',
+        border: '#8A8096',
         danger: '#9f2d2d',
         warning: '#8a5a00',
         success: '#246b45',

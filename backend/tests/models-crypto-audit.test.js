@@ -121,7 +121,15 @@ describe('Encryption helper, Mongoose models, and audit logger', () => {
     assert.deepEqual(alert.toAlertDTO(), {
       id: alert._id.toString(),
       status: 'sent',
-      recipients: [{ contactId: contactId.toString(), state: 'sent', simulated: true }],
+      createdAt: null,
+      recipients: [{
+        contactId: contactId.toString(),
+        state: 'sent',
+        replyState: 'unanswered',
+        repliedAt: null,
+        replySimulated: true,
+        simulated: true,
+      }],
       responder: { state: 'sent', simulated: true },
     });
   });

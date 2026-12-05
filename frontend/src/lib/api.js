@@ -658,6 +658,9 @@ export async function createAlert({ location, recipientIds = [], includeResponde
     const recipients = recipientIds.map((contactId) => ({
       contactId,
       state: !forceSendFailure && db.contacts.some((contact) => contact.id === contactId) ? 'sent' : 'failed',
+      replyState: 'unanswered',
+      repliedAt: null,
+      replySimulated: true,
       simulated: true,
     }))
     const responder = includeResponder ? { state: forceSendFailure ? 'failed' : 'sent', simulated: true } : undefined
@@ -666,7 +669,7 @@ export async function createAlert({ location, recipientIds = [], includeResponde
     let status = 'failed'
     if (states.length > 0 && states.every((state) => state === 'sent')) status = 'sent'
     else if (states.some((state) => state === 'sent')) status = 'partial'
-    const alert = { id: nid('a'), status, recipients }
+    const alert = { id: nid('a'), status, recipients, createdAt: new Date().toISOString() }
     if (responder) alert.responder = responder
     db.alerts.set(alert.id, alert)
     return copy(alert)
@@ -693,6 +696,18 @@ export async function getAlert(id) {
     return copy(alert)
   }
   return request('GET', `/alerts/${segment(id)}`)
+}
+
+export async function getAlerts() {
+  if (USE_MOCK) {
+    requireUser()
+    return copy(
+      [...db.alerts.values()].sort(
+        (left, right) => new Date(right.createdAt || 0) - new Date(left.createdAt || 0),
+      ),
+    )
+  }
+  return request('GET', '/alerts')
 }
 
 export async function getPendingCheckins() {
@@ -911,10 +926,41 @@ export async function getConsents() {
 
 export async function simSms({ from, text } = {}) {
   if (USE_MOCK) {
+    const normalizedFrom = String(from || '').trim().replace(/[\s\-().]/g, '')
     const value = String(text || '').trim().toUpperCase()
     const isAm = db.users.get(String(from || ''))?.user.language === 'am'
     const reply = (english, amharic) => isAm ? amharic : english
     const state = db.simSmsMenuState || 'MAIN'
+
+    const contact = db.contacts.find(
+      (item) =>
+        item.status === 'accepted' &&
+        item.phone.trim().replace(/[\s\-().]/g, '') === normalizedFrom,
+    )
+    if (contact) {
+      const latestReplyable = [...db.alerts.values()]
+        .sort((left, right) => new Date(right.createdAt || 0) - new Date(left.createdAt || 0))
+        .find((alert) =>
+          alert.recipients.some(
+            (recipient) =>
+              recipient.contactId === contact.id &&
+              recipient.state === 'sent' &&
+              recipient.replyState !== 'answered',
+          ),
+        )
+      const recipient = latestReplyable?.recipients.find(
+        (item) => item.contactId === contact.id && item.state === 'sent' && item.replyState !== 'answered',
+      )
+      if (recipient) {
+        recipient.replyState = 'answered'
+        recipient.repliedAt = new Date().toISOString()
+        recipient.replySimulated = true
+        return {
+          replies: [reply('Your reply was recorded (simulation).', 'ምላሽዎ ተመዝግቧል (የሙከራ)።')],
+          menuState: 'ALERT_REPLY',
+        }
+      }
+    }
 
     if (state === 'WITHDRAW_CONFIRM') {
       if (['YES', 'Y', '1', 'አዎ'].includes(value)) {

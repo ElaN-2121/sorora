@@ -142,11 +142,12 @@ export function PhoneSimulator() {
 }
 
 function menuStateLabel(state, t) {
-  const known = ['MAIN', 'HELP_OPTIONS', 'FIND_CENTER', 'WITHDRAW_CONFIRM', 'REPORT_CATEGORY', 'root', 'checkin', 'home', 'stopped', 'stop-confirm', 'report-category', 'report-submitted']
+  const known = ['MAIN', 'HELP_OPTIONS', 'FIND_CENTER', 'WITHDRAW_CONFIRM', 'REPORT_CATEGORY', 'ALERT_REPLY', 'root', 'checkin', 'home', 'stopped', 'stop-confirm', 'report-category', 'report-submitted']
   return known.includes(state) ? t(`menus.${state}`) : t('menus.unknown')
 }
 
 function menuItems(state, t) {
+  if (state === 'ALERT_REPLY') return []
   if (state === 'WITHDRAW_CONFIRM') {
     return [{ label: t('yes'), value: '1' }, { label: t('mainMenu'), value: '0' }]
   }

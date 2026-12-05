@@ -71,6 +71,24 @@ function invokeApp(app, path, options = {}) {
   });
 }
 
+function makeQuery(items) {
+  let results = [...items];
+  const query = {
+    sort() {
+      results.sort((left, right) => new Date(right.createdAt || 0) - new Date(left.createdAt || 0));
+      return query;
+    },
+    limit(size) {
+      results = results.slice(0, size);
+      return query;
+    },
+    then(resolve, reject) {
+      return Promise.resolve(results).then(resolve, reject);
+    },
+  };
+  return query;
+}
+
 function setupStores() {
   const user1Id = new mongoose.Types.ObjectId();
   const user2Id = new mongoose.Types.ObjectId();
@@ -87,6 +105,7 @@ function setupStores() {
   const audits = [];
 
   User.findById = async (id) => users.find((u) => String(u._id) === String(id)) || null;
+  User.findOne = async () => null;
 
   Contact.find = async (query) => {
     return contacts.filter((c) => {
@@ -97,6 +116,12 @@ function setupStores() {
       return true;
     });
   };
+  Contact.findOne = async (query = {}) =>
+    contacts.find((contact) => {
+      if (query.phoneHash && contact.phoneHash !== query.phoneHash) return false;
+      if (query.status && contact.status !== query.status) return false;
+      return true;
+    }) || null;
 
   Alert.create = async (data) => {
     const doc = new Alert(data);
@@ -122,6 +147,10 @@ function setupStores() {
     }
     return found;
   };
+  Alert.find = (query = {}) =>
+    makeQuery(
+      alerts.filter((alert) => !query.userId || String(alert.userId) === String(query.userId))
+    );
 
   SimSms.create = async (data) => {
     const doc = new SimSms(data);
@@ -129,6 +158,8 @@ function setupStores() {
     smsLogs.push(doc);
     return doc;
   };
+  SimSms.findOne = async ({ fromHash, direction }) =>
+    smsLogs.find((sms) => sms.fromHash === fromHash && sms.direction === direction) || null;
 
   CheckIn.find = async (query) => {
     return checkIns.filter((ci) => {
@@ -264,6 +295,7 @@ describe('Simulated SMS, Alerts, 5s Home-Safe Escalation, and Fast-Forward', () 
     assert.equal(res1.data.recipients.length, 1);
     assert.equal(res1.data.recipients[0].contactId, cAccepted._id.toString());
     assert.equal(res1.data.recipients[0].state, 'sent');
+    assert.equal(res1.data.recipients[0].replyState, 'unanswered');
     assert.equal(res1.data.recipients[0].simulated, true);
     assert.equal(res1.data.responder, undefined);
 
@@ -275,6 +307,28 @@ describe('Simulated SMS, Alerts, 5s Home-Safe Escalation, and Fast-Forward', () 
     // Alert location stored encrypted
     assert.ok(store.alerts[0].locationEncrypted);
     assert.ok(!store.alerts[0].locationEncrypted.includes('9.0192'));
+
+    const listed = await invokeApp(app, '/api/alerts', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token1}` },
+    });
+    assert.equal(listed.status, 200);
+    assert.equal(listed.data.length, 1);
+    assert.equal(listed.data[0].id, res1.data.id);
+
+    const reply = await invokeApp(app, '/api/sim-sms', {
+      method: 'POST',
+      body: JSON.stringify({ from: cAccepted.phone, text: 'I have received your message' }),
+    });
+    assert.equal(reply.status, 200);
+    assert.equal(reply.data.menuState, 'ALERT_REPLY');
+    assert.equal(store.alerts[0].recipients[0].replyState, 'answered');
+    assert.equal(store.alerts[0].recipients[0].replySimulated, true);
+    assert.equal(store.alerts[0].recipients[0].repliedAt instanceof Date, true);
+    const inboundReply = store.smsLogs.find((item) => item.direction === 'inbound');
+    assert.equal(inboundReply.lastInboundText, '');
+    assert.equal(inboundReply.text, 'I have received your message');
+    assert.ok(!inboundReply.textEncrypted.includes('I have received your message'));
 
     // 2. x-sim-fail with includeResponder:true -> status 'failed' and responder included
     const resFail = await invokeApp(app, '/api/alerts', {

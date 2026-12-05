@@ -13,6 +13,19 @@ const alertRecipientSchema = new mongoose.Schema(
       enum: ['sent', 'failed'],
       required: true,
     },
+    replyState: {
+      type: String,
+      enum: ['unanswered', 'answered'],
+      default: 'unanswered',
+    },
+    repliedAt: {
+      type: Date,
+      default: null,
+    },
+    replySimulated: {
+      type: Boolean,
+      default: true,
+    },
     simulated: {
       type: Boolean,
       default: true,
@@ -95,9 +108,13 @@ alertSchema.methods.toAlertDTO = function toAlertDTO() {
   const dto = {
     id: this._id.toString(),
     status: this.status,
+    createdAt: this.createdAt ? this.createdAt.toISOString() : null,
     recipients: (this.recipients || []).map((recipient) => ({
       contactId: recipient.contactId.toString(),
       state: recipient.state,
+      replyState: recipient.replyState || 'unanswered',
+      repliedAt: recipient.repliedAt ? recipient.repliedAt.toISOString() : null,
+      replySimulated: Boolean(recipient.replySimulated ?? true),
       simulated: Boolean(recipient.simulated ?? true),
     })),
   };

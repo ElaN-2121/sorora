@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { Referral, REPORT_CATEGORIES, Service, SimSms, User } from '../models/index.js';
+import { recordLatestContactReply } from '../services/alertService.js';
 import { createReferral, withdrawReferral } from '../services/referralService.js';
 import { createReport } from '../services/reportService.js';
 import { hashPhone, normalizePhone } from '../utils/crypto.js';
@@ -122,8 +123,16 @@ router.post(
     let lang = existingSession?.language || (user?.language === 'am' ? 'am' : 'en');
     let menuState = existingSession?.menuState || 'MAIN';
     let replies = [];
+    const contactReplied = user ? false : await recordLatestContactReply({ phoneHash: fromHash });
 
-    if (lower === 'am' || lower === 'amharic' || trimmed === 'አማርኛ') {
+    if (contactReplied) {
+      menuState = 'ALERT_REPLY';
+      replies = [
+        lang === 'am'
+          ? 'ምላሽዎ ተመዝግቧል (የሙከራ)።'
+          : 'Your reply was recorded (simulation).',
+      ];
+    } else if (lower === 'am' || lower === 'amharic' || trimmed === 'አማርኛ') {
       lang = 'am';
       menuState = 'MAIN';
       replies = [MENU_TEXT.am.main];
@@ -266,7 +275,8 @@ router.post(
     if (existingSession) {
       existingSession.menuState = menuState;
       existingSession.language = lang;
-      existingSession.lastInboundText = trimmed;
+      existingSession.text = trimmed;
+      existingSession.lastInboundText = '';
       existingSession.lastReplies = replies;
       await existingSession.save();
     } else {
@@ -275,7 +285,8 @@ router.post(
         from: normalizedFrom,
         menuState,
         language: lang,
-        lastInboundText: trimmed,
+        text: trimmed,
+        lastInboundText: '',
         lastReplies: replies,
         simulated: true,
       });

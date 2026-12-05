@@ -102,6 +102,9 @@ export function MeScreen() {
 
       <section className="grid gap-3 rounded-card border border-border bg-surface p-4" aria-labelledby="me-safety-heading">
         <h2 id="me-safety-heading" className="text-lg font-semibold">{t('appHome.sections.safety')}</h2>
+        <Button className="w-full justify-start border-border bg-surface-warm text-left text-text" onClick={() => navigate('/sos')}>
+          {t('meScreen.sosStatusLink')}
+        </Button>
         <Button className="w-full justify-start border-border bg-surface-warm text-left text-text" onClick={() => navigate('/contacts')}>
           {t('contactsAndEscalationLink')}
         </Button>
@@ -218,7 +221,7 @@ export function MeScreen() {
               </li>
             ))}
           </ul>
-          <p className="text-xs text-text-muted">{t('meScreen.quickExitNote')}</p>
+          <p className="text-sm text-text-muted">{t('meScreen.quickExitNote')}</p>
         </div>
 
         <div className="grid gap-2 border-t border-border pt-3">

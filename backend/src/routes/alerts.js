@@ -10,6 +10,16 @@ const router = Router();
 
 router.use(requireAuth);
 
+router.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const alerts = await Alert.find({ userId: req.userId })
+      .sort({ createdAt: -1 })
+      .limit(20);
+    res.json(alerts.map((alert) => alert.toAlertDTO()));
+  })
+);
+
 function computeAlertStatus(recipients, responder) {
   const states = recipients.map((r) => r.state);
   if (responder) {

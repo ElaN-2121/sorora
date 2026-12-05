@@ -7,6 +7,7 @@ import {
   cancelAlert,
   createAlert,
   createHomeSafeCheckin,
+  getAlerts,
   getContacts,
 } from '../lib/api.js'
 import { translate } from '../i18n/index.js'
@@ -15,6 +16,16 @@ import { useShake } from '../hooks/useShake.js'
 
 const COUNTDOWN_SECONDS = 5
 const selectedKey = (id) => String(id)
+
+function formatAlertDate(value, language) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat(language === 'am' ? 'am-ET' : 'en', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}
 
 function getLocation() {
   return new Promise((resolve, reject) => {
@@ -50,6 +61,9 @@ export function SOSScreen() {
   const [stage, setStage] = useState('ready')
   const [countdown, setCountdown] = useState(null)
   const [contacts, setContacts] = useState([])
+  const [alertHistory, setAlertHistory] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState('')
   const [selectedIds, setSelectedIds] = useState([])
   const [includeResponder, setIncludeResponder] = useState(false)
   const [location, setLocation] = useState(null)
@@ -84,6 +98,41 @@ export function SOSScreen() {
     })
     return () => { active = false }
   }, [refreshMe])
+
+  useEffect(() => {
+    let active = true
+    getAlerts()
+      .then((alerts) => {
+        if (active) {
+          setAlertHistory(alerts)
+          setHistoryError('')
+        }
+      })
+      .catch(() => {
+        if (active) setHistoryError(translate(language, 'sosScreen.historyError'))
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false)
+      })
+    return () => { active = false }
+  }, [language])
+
+  async function refreshAlertHistory() {
+    setHistoryLoading(true)
+    setHistoryError('')
+    try {
+      setAlertHistory(await getAlerts())
+    } catch (error) {
+      setHistoryError(error instanceof ApiError && error.message ? error.message : t('historyError'))
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  function keepAlertInHistory(alert) {
+    if (!alert?.id) return
+    setAlertHistory((current) => [alert, ...current.filter((item) => item.id !== alert.id)].slice(0, 20))
+  }
 
   function startLocating() {
     setCountdown(null)
@@ -161,6 +210,7 @@ export function SOSScreen() {
         includeResponder,
       })
       setAlertResult(result)
+      keepAlertInHistory(result)
       setStage('result')
       vibrate(result.status === 'sent' ? [80, 50, 80] : [300, 100, 300])
     } catch (error) {
@@ -186,6 +236,7 @@ export function SOSScreen() {
     try {
       const updated = await cancelAlert(alertResult.id)
       setAlertResult(updated)
+      keepAlertInHistory(updated)
     } catch (error) {
       setMessage('cancelAlertError')
       if (error instanceof ApiError && error.message) setErrorDetail(error.message)
@@ -226,17 +277,18 @@ export function SOSScreen() {
       : ''
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-5 bg-background px-4 py-8 text-text">
-      <header className="flex items-center justify-between gap-3 pr-36">
-        <Button className="bg-background text-text" onClick={() => navigate('/app')} aria-label={t('back')}>{t('back')}</Button>
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-4 bg-background px-4 py-6 text-text">
+      <header className="grid gap-2 pr-36">
+        <Button className="w-fit bg-background text-text" onClick={() => navigate('/app')} aria-label={t('back')}>{t('back')}</Button>
+        <p className="text-sm font-medium text-text-muted">{t('heading')}</p>
         <h1 className="text-2xl font-semibold">SOS</h1>
       </header>
 
       {stage === 'ready' ? (
-        <section className="grid gap-5" aria-labelledby="sos-help-heading">
-          <h2 id="sos-help-heading" className="text-xl font-semibold">{t('heading')}</h2>
+        <section className="grid gap-4" aria-labelledby="sos-help-heading">
+          <p id="sos-help-heading" className="text-base text-text-muted">{t('readyHint')}</p>
           <Button
-            className="min-h-32 w-full rounded-card bg-danger text-4xl font-semibold text-primary-contrast"
+            className="min-h-24 w-full rounded-card bg-danger text-2xl font-semibold text-primary-contrast"
             onClick={beginCountdown}
             aria-label={t('start')}
           >
@@ -252,6 +304,64 @@ export function SOSScreen() {
           {shakeStatus ? <p role="status">{shakeStatus}</p> : null}
           {loading ? <p role="status">{t('contactsLoading')}</p> : null}
           {message ? <p role="alert" className="text-danger">{errorDetail || t(message === 'contactsError' ? 'contactsError' : 'alertFailure')}</p> : null}
+        </section>
+      ) : null}
+
+      {stage === 'ready' ? (
+        <section className="grid gap-3 rounded-card border border-border bg-surface p-4" aria-labelledby="sos-history-heading">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="sos-history-heading" className="text-lg font-semibold">{t('historyTitle')}</h2>
+            <Button className="bg-background text-text" onClick={() => void refreshAlertHistory()} disabled={historyLoading}>
+              {historyLoading ? t('historyLoading') : t('refreshHistory')}
+            </Button>
+          </div>
+          <p className="text-sm text-text-muted">{t('historyHelp')}</p>
+          <p className="text-sm text-warning">{t('historySimulationNote')}</p>
+          <Button className="w-fit bg-background text-text" onClick={() => navigate('/phone')}>
+            {t('trySimulatedReply')}
+          </Button>
+          {historyError ? <p role="alert" className="text-danger">{historyError}</p> : null}
+          {!historyLoading && alertHistory.length === 0 ? <p>{t('historyEmpty')}</p> : null}
+          <ul className="grid gap-3">
+            {alertHistory.map((alert) => (
+              <li key={alert.id} className="grid gap-2 rounded-control border border-border bg-background p-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-semibold">{t(`historyStatus.${alert.status}`)}</span>
+                  {alert.createdAt ? <time className="text-sm text-text-muted" dateTime={alert.createdAt}>{formatAlertDate(alert.createdAt, language)}</time> : null}
+                </div>
+                {alert.recipients?.length ? (
+                  <ul className="grid gap-2">
+                    {alert.recipients.map((recipient) => {
+                      const contact = contacts.find((item) => selectedKey(item.id) === selectedKey(recipient.contactId))
+                      const replyStatus = recipient.state !== 'sent'
+                        ? t('replyUnavailable')
+                        : recipient.replyState === 'answered'
+                          ? recipient.replySimulated === true ? t('replyReceivedSimulation') : t('replyReceived')
+                          : t('replyWaiting')
+                      return (
+                        <li key={recipient.contactId} className="grid gap-1 border-t border-border pt-2">
+                          <span className="font-medium">{contact?.name || t('safeContact')}</span>
+                          <span className={recipient.state === 'sent' ? 'text-text' : 'text-danger'}>
+                            {recipient.state === 'sent' && recipient.simulated === true ? t('sentSimulation') : t('couldNotSend')}
+                          </span>
+                          <span className="text-sm text-text-muted">{replyStatus}</span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : null}
+                {alert.responder ? (
+                  <div className="grid gap-1 border-t border-border pt-2">
+                    <span className="font-medium">{t('responder')}</span>
+                    <span className={alert.responder.state === 'sent' ? 'text-text' : 'text-danger'}>
+                      {alert.responder.state === 'sent' && alert.responder.simulated === true ? t('sentSimulation') : t('couldNotSend')}
+                    </span>
+                    <span className="text-sm text-text-muted">{t('responderNoReply')}</span>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

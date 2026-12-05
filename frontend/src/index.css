@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+@config '../tailwind.config.js';
+
+body {
+  @apply bg-background font-sans text-text;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:focus-visible {
+  @apply outline-focus outline-2 outline-offset-2;
+}
+
+.leaflet-control-zoom a {
+  @apply flex min-h-control min-w-control items-center justify-center bg-surface text-text;
+}

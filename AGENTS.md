@@ -12,6 +12,7 @@ Hackathon MVP, MERN stack. Parent folder sorora/ with frontend/ and backend/.
 - Emergency numbers: show only entries marked verified:true in the config. Never invent numbers, services, locations or hours.
 - No option is pre-selected for escalation, consent, the SMS fallback or offline saving. She chooses.
 - Accessibility: every control has an accessible label, tap targets are at least 48px, no meaning is carried by color alone.
+- Theme: use theme tokens only. Never hard-code colors, fonts or radii in components.
 - Languages: am and en are complete. om and ti cover only reviewed critical strings. Missing keys fall back to am or en and are marked 'coming soon'.
 
 ## Conventions
@@ -21,8 +22,8 @@ Hackathon MVP, MERN stack. Parent folder sorora/ with frontend/ and backend/.
 ## Contract
 POST /auth/register {phone,pin,language:'am'|'en'|'om'|'ti'} -> {token,user}
 POST /auth/login {phone,pin} -> {token,user}; after 5 failed PINs -> 429 {error:{code:'LOCKED',retryAfterSeconds}}
-GET /me -> user {id,language,anonymousCode,disguise:{name,icon},onboarded,offlineSmsFallback:boolean,offlineSave:boolean}
-PATCH /me {language,disguise,onboarded,offlineSmsFallback,offlineSave}
+GET /me -> user {id,language,anonymousCode,disguise:{name,icon},onboarded,offlineSmsFallback:boolean,offlineSave:boolean,reminderEnabled:boolean,reminderTime:'HH:MM'|null}
+PATCH /me {language,disguise,onboarded,offlineSmsFallback,offlineSave,reminderEnabled,reminderTime}
 GET /contacts -> [{id,name,phone,status:'invited'|'accepted',muted}]
 POST /contacts {name,phone}; PATCH /contacts/:id {muted}; DELETE /contacts/:id
 POST /contacts/:id/accept (demo only)
@@ -39,6 +40,7 @@ GET /services/:id
 POST /referrals {serviceId,consent:{shareFields:[string],anonymous:boolean},contactChannel:'none'|'sms'} -> {id,status,caseCode}
 GET /referrals; POST /referrals/:id/withdraw -> {status:'withdrawn'}; PATCH /referrals/:id/status {status} (demo)
 POST /reports {category:'physical'|'sexual'|'emotional'|'economic'|'online'|'other',description?,zoneId?,shareWithServiceId?,contactChannel:'none'|'sms'} -> {caseCode,status} (optional, anonymous, never required for help)
+
 GET /reports/:caseCode -> {status,forwardedTo?:{name,simulated:true}} (no personal data, rate-limited)
 POST /reports/:caseCode/forward {serviceId}
 GET /consents -> [{id,purpose,recipient,grantedAt,revokedAt}]

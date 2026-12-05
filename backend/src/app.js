@@ -26,6 +26,8 @@ import reportsRoutes from './routes/reports.js';
 import servicesRoutes from './routes/services.js';
 import simSmsRoutes from './routes/simSms.js';
 
+const DEPLOYED_FRONTEND_ORIGIN = 'https://sorora-orcin.vercel.app';
+
 export function createApp() {
   const app = express();
 
@@ -38,12 +40,18 @@ export function createApp() {
         if (!origin) {
           return callback(null, true);
         }
-        if (env.frontendOrigins.includes(origin)) {
+        if (
+          origin === DEPLOYED_FRONTEND_ORIGIN ||
+          env.frontendOrigins.includes(origin)
+        ) {
           return callback(null, true);
         }
         return callback(new Error('CORS_NOT_ALLOWED'));
       },
       credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      optionsSuccessStatus: 204,
     })
   );
 

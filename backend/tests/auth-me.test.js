@@ -5,6 +5,7 @@ import { before, beforeEach, describe, it } from 'node:test';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { LoginAttempt } from '../src/models/LoginAttempt.js';
 import { User } from '../src/models/User.js';
 
@@ -228,12 +229,32 @@ describe('Backend API core, auth, lockout, and /me', () => {
   });
 
   it('enforces CORS limited to FRONTEND_ORIGIN and returns JSON errors', async () => {
+    const configuredOrigin = env.frontendOrigins[0];
     const allowed = await api('/api/health', {
       method: 'GET',
-      headers: { Origin: 'http://localhost:5173' },
+      headers: { Origin: configuredOrigin },
     });
     assert.equal(allowed.status, 200);
-    assert.equal(allowed.headers['access-control-allow-origin'], 'http://localhost:5173');
+    assert.equal(allowed.headers['access-control-allow-origin'], configuredOrigin);
+
+    const preflight = await api('/api/auth/register', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://sorora-orcin.vercel.app',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type,authorization',
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(
+      preflight.headers['access-control-allow-origin'],
+      'https://sorora-orcin.vercel.app'
+    );
+    assert.match(preflight.headers['access-control-allow-methods'], /POST/);
+    assert.match(preflight.headers['access-control-allow-methods'], /OPTIONS/);
+    assert.match(preflight.headers['access-control-allow-headers'], /Content-Type/i);
+    assert.match(preflight.headers['access-control-allow-headers'], /Authorization/i);
+    assert.equal(preflight.headers['access-control-allow-credentials'], 'true');
 
     const denied = await api('/api/health', {
       method: 'GET',

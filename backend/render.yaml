@@ -20,7 +20,7 @@ projects:
               - key: ENC_KEY
                 sync: false
               - key: FRONTEND_ORIGIN
-                sync: false
+                value: https://sorora-orcin.vercel.app
               - key: GEMINI_API_KEY
                 sync: false
               - key: GEMINI_MODEL

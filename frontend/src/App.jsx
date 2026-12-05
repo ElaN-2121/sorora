@@ -99,7 +99,7 @@ function AppHome() {
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-3xl bg-background px-4 py-6 text-text sm:py-8">
+    <main className="mx-auto min-h-dvh w-full max-w-3xl bg-background px-4 pb-28 pt-6 text-text sm:px-6 sm:py-8">
       {user?.reminderEnabled ? (
         <Button
           className="mb-4 flex w-full flex-col items-start gap-1 rounded-card border-border bg-surface-mint pr-28 text-left text-text"
@@ -110,21 +110,19 @@ function AppHome() {
           <span>Your daily tip is ready</span>
         </Button>
       ) : null}
-      <header className="grid gap-4 rounded-card border border-border bg-surface-lavender p-4 sm:p-6">
-        <div className="flex flex-col gap-4 pr-28 sm:flex-row sm:items-center sm:gap-6">
-          <img
-            src="/sora_landing_animation.svg"
-            width="390"
-            height="844"
-            alt=""
-            aria-hidden="true"
-            className="block h-auto w-24 max-w-full shrink-0 rounded-card border border-border bg-surface sm:w-28"
-          />
-          <div className="grid gap-2">
-            <p className="text-sm font-medium text-text-muted">{t('appName')}</p>
-            <h1 className="text-2xl font-semibold text-text sm:text-3xl">{t('homeTitle')}</h1>
-            <p className="text-text-muted">{t('homeIntro')}</p>
-          </div>
+      <header className="relative isolate grid min-h-52 gap-4 overflow-hidden rounded-card border border-border bg-surface-lavender p-5 sm:min-h-60 sm:p-7">
+        <img
+          src="/sora_landing_animation.svg"
+          width="390"
+          height="844"
+          alt=""
+          aria-hidden="true"
+          className="absolute right-3 top-3 z-0 h-24 w-24 rounded-card object-cover object-[50%_35%] opacity-90 sm:right-6 sm:top-6 sm:h-28 sm:w-28"
+        />
+        <div className="relative z-10 grid max-w-xl content-center gap-2 pr-24 sm:pr-32">
+          <p className="text-sm font-medium text-text-muted">{t('appName')}</p>
+          <h1 className="text-2xl font-semibold leading-tight text-text sm:text-3xl">{t('homeTitle')}</h1>
+          <p className="max-w-prose text-text-muted">{t('homeIntro')}</p>
         </div>
         {loading ? <p role="status" className="text-sm text-text-muted">{t('directory.loading')}</p> : null}
         {loadError ? <p role="alert" className="text-danger">{loadError}</p> : null}
@@ -149,29 +147,46 @@ function AppHome() {
       </header>
 
       <section className="grid gap-4 py-6" aria-label={t('homeTitle')}>
-        <div className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
-          <Button className="w-full border-border bg-surface-lavender text-left text-text" onClick={() => navigate('/checkins/daily')}>{t('dailyCheckin')}</Button>
-          <Button className="w-full border-border bg-surface-mint text-left text-text" onClick={() => navigate('/checkins/home-safe')}>{t('homeSafeQuestion')}</Button>
-          <Button className="w-full" onClick={() => navigate('/chat')}>{t('talkSora')}</Button>
-        </div>
+        <article className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
+          <div className="grid gap-1">
+            <p className="text-sm font-medium text-text-muted">{t('dailyCheckin')}</p>
+            <h2 className="text-xl font-semibold text-text">{t('homeTitle')}</h2>
+          </div>
+          <Button className="w-full justify-start border-border bg-surface-mint text-left text-text" onClick={() => navigate('/checkins/daily')}>{t('dailyCheckin')}</Button>
+        </article>
 
-        <div className="grid gap-3 rounded-card border border-danger bg-surface p-4 sm:p-5">
+        <article className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
+          <div className="grid gap-1">
+            <h2 className="text-lg font-semibold text-text">{t('homeSafeQuestion')}</h2>
+            <p className="text-sm text-text-muted">{t('homeSafe')}</p>
+          </div>
+          <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/checkins/home-safe')}>{t('homeSafeQuestion')}</Button>
+        </article>
+
+        <article className="grid gap-3 rounded-card border border-danger bg-surface p-4 sm:p-5">
           <h2 className="text-xl font-semibold text-text">{t('sos')}</h2>
           <Button className="w-full border-danger bg-danger text-primary-contrast" onClick={() => navigate('/sos')}>{t('sos')}</Button>
-        </div>
+        </article>
 
-        <div className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
+        <article className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:p-5">
+          <h2 className="text-lg font-semibold text-text">{t('homeIntro')}</h2>
           <Button className="w-full" onClick={() => navigate('/services')}>{t('browseServices')}</Button>
-          <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/contacts')}>{t('contactsAndEscalationLink')}</Button>
-          <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/consents')}>{t('myConsents')}</Button>
-          <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/report')}>{t('optionalReport')}</Button>
-        </div>
+          <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/chat')}>{t('talkSora')}</Button>
+        </article>
 
-        <div className="grid gap-3 rounded-card border border-border bg-surface-mint p-4 sm:p-5">
-          <Button className="w-full border-border bg-surface text-text" onClick={() => navigate('/phone')}>{t('phoneSimulatorLink')}</Button>
-          <Button className="w-full border-border bg-surface text-text" onClick={() => navigate('/areas')}>{t('areaInsightsLink')}</Button>
-          <Button className="w-full border-border bg-surface text-text" onClick={() => navigate('/dashboard')}>{t('providerDashboardLink')}</Button>
-        </div>
+        <details className="rounded-card border border-border bg-surface p-4 sm:p-5">
+          <summary className="min-h-control cursor-pointer content-center font-semibold text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            {t('contactsAndEscalationLink')}
+          </summary>
+          <div className="mt-3 grid gap-3">
+            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/contacts')}>{t('contactsAndEscalationLink')}</Button>
+            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/consents')}>{t('myConsents')}</Button>
+            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/report')}>{t('optionalReport')}</Button>
+            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/phone')}>{t('phoneSimulatorLink')}</Button>
+            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/areas')}>{t('areaInsightsLink')}</Button>
+            <Button className="w-full border-border bg-background text-text" onClick={() => navigate('/dashboard')}>{t('providerDashboardLink')}</Button>
+          </div>
+        </details>
 
         <article className="grid gap-2 rounded-card border border-border bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold text-text">{t('helpNumbers')}</h2>
@@ -224,6 +239,23 @@ function AppHome() {
         </Button>
         <Button className="sr-only focus:not-sr-only" onClick={() => navigate('/demo')}>{t('openDemo')}</Button>
       </section>
+
+      <nav aria-label={t('appName')} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface px-2 pb-[env(safe-area-inset-bottom)] shadow-lg">
+        <div className="mx-auto grid min-h-16 w-full max-w-3xl grid-cols-4 gap-1">
+          <Button aria-current="page" className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-primary shadow-none">
+            <span aria-hidden="true" className="text-lg leading-tight">⌂</span>{t('appName')}
+          </Button>
+          <Button className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-text-muted shadow-none" onClick={() => navigate('/services')}>
+            <span aria-hidden="true" className="text-lg leading-tight">◈</span>{t('browseServices')}
+          </Button>
+          <Button className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-text-muted shadow-none" onClick={() => navigate('/chat')}>
+            <span aria-hidden="true" className="text-lg leading-tight">●</span>{t('talkSora')}
+          </Button>
+          <Button className="grid h-auto min-h-control min-w-0 content-center justify-items-center gap-0 border-0 bg-surface text-xs text-text-muted shadow-none" onClick={() => navigate('/consents')}>
+            <span aria-hidden="true" className="text-lg leading-tight">○</span>{t('myConsents')}
+          </Button>
+        </div>
+      </nav>
     </main>
   )
 }

@@ -277,11 +277,13 @@ export function SOSScreen() {
       : ''
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-4 bg-background px-4 py-6 text-text">
-      <header className="grid gap-2 pr-36">
-        <Button className="w-fit bg-background text-text" onClick={() => navigate('/app')} aria-label={t('back')}>{t('back')}</Button>
-        <p className="text-sm font-medium text-text-muted">{t('heading')}</p>
-        <h1 className="text-2xl font-semibold">SOS</h1>
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-4 bg-background px-4 py-5 text-text sm:px-6 sm:py-8">
+      <header className="flex flex-wrap items-center gap-3 pr-32 sm:pr-36 lg:pr-0">
+        <Button className="w-fit shrink-0 bg-background text-text" onClick={() => navigate('/app')} aria-label={t('back')}>{t('back')}</Button>
+        <div className="grid min-w-0 gap-0.5">
+          <p className="text-sm font-medium text-text-muted">{t('heading')}</p>
+          <h1 className="text-2xl font-semibold">SOS</h1>
+        </div>
       </header>
 
       {stage === 'ready' ? (
@@ -366,20 +368,20 @@ export function SOSScreen() {
       ) : null}
 
       {stage === 'countdown' ? (
-        <section className="grid w-full content-start justify-items-center gap-5 rounded-card border border-border bg-surface p-5" aria-labelledby="sos-countdown-heading">
+        <section className="mx-auto grid w-full max-w-xl content-start justify-items-center gap-5 rounded-card border border-border bg-surface p-4 sm:gap-6 sm:p-6 lg:p-8" aria-labelledby="sos-countdown-heading">
           <p id="sos-countdown-heading" className="text-center text-lg font-medium">{t('countdown')}</p>
-          <div className="grid size-40 place-items-center rounded-full border-4 border-danger bg-background">
+          <div className="grid size-36 place-items-center rounded-full border-4 border-danger bg-background sm:size-40">
             <p
               role="timer"
               aria-live="polite"
               aria-atomic="true"
-              className="text-7xl font-semibold tabular-nums text-text"
+              className="text-6xl font-semibold tabular-nums text-text sm:text-7xl"
               aria-label={t('seconds').replace('{count}', String(countdown))}
             >
               {countdown}
             </p>
           </div>
-          <Button className="min-h-16 w-full bg-danger text-xl text-primary-contrast" onClick={cancelCountdown}>
+          <Button className="min-h-16 w-full bg-danger text-lg text-primary-contrast sm:text-xl" onClick={cancelCountdown}>
             {t('cancel')}
           </Button>
         </section>
